@@ -1,0 +1,94 @@
+[
+  {
+    "name": "SealedAllocationDraft",
+    "label": "OpenFour module, draft",
+    "flaw": "The salt is accepted but left out of the hash.",
+    "address": "0x610178da211fef7d417bc0e6fed39f05609ad788",
+    "stages": {
+      "sealed": 102,
+      "final": 118
+    },
+    "file": "SealedAllocationDraft.json"
+  },
+  {
+    "name": "SealedAllocationTradeModule",
+    "label": "OpenFour module",
+    "flaw": null,
+    "address": "0xa51c1fc2f0d1a1b8494ed1fe312d7c3a78ed91c0",
+    "stages": {
+      "sealed": 102,
+      "final": 118
+    },
+    "file": "SealedAllocationTradeModule.json"
+  },
+  {
+    "name": "NakedHashLaunch",
+    "flaw": "The commitment is the hash of the amount alone.",
+    "address": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "stages": {
+      "sealed": 35,
+      "final": 87
+    },
+    "file": "NakedHashLaunch.json"
+  },
+  {
+    "name": "ValueTellLaunch",
+    "flaw": "Each bidder deposits exactly the bid.",
+    "address": "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512",
+    "stages": {
+      "sealed": 35,
+      "final": 87
+    },
+    "file": "ValueTellLaunch.json"
+  },
+  {
+    "name": "PrivateCapLaunch",
+    "flaw": "A spending cap is sent in the clear and kept in a private variable.",
+    "address": "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0",
+    "stages": {
+      "sealed": 35,
+      "final": 87
+    },
+    "file": "PrivateCapLaunch.json"
+  },
+  {
+    "name": "CopycatLaunch",
+    "flaw": "The commitment does not include the bidder.",
+    "address": "0xcf7ed3acca5a467e9e704c703e8d87f634fb0fc9",
+    "stages": {
+      "sealed": 35,
+      "final": 87
+    },
+    "file": "CopycatLaunch.json"
+  },
+  {
+    "name": "FreeOptionLaunch",
+    "flaw": "A bidder who never reveals gets the whole deposit back.",
+    "address": "0xdc64a140aa3e981100a9beca4e685f962f0cf6c9",
+    "stages": {
+      "sealed": 35,
+      "final": 87
+    },
+    "file": "FreeOptionLaunch.json"
+  },
+  {
+    "name": "WeakSaltLaunch",
+    "flaw": "The salt is a one-byte counter.",
+    "address": "0x5fc8d32690cc91d4c39d9d3abcbd16989f875707",
+    "stages": {
+      "sealed": 35,
+      "final": 87
+    },
+    "file": "WeakSaltLaunch.json"
+  },
+  {
+    "name": "SoundLaunch",
+    "flaw": null,
+    "address": "0x0165878a594ca255338adfa4d48449f69242eb8f",
+    "stages": {
+      "sealed": 35,
+      "final": 87
+    },
+    "file": "SoundLaunch.json"
+  }
+]

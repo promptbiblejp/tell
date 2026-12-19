@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tell — what a sealed bid still tells</title>
+<meta name="description" content="Tell reads what a sealed-bid token launch leaves in public and reports what an observer can learn, in the audit format OpenFour asks for.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><span class="mark">Tell</span><span class="tag">what a sealed bid still tells</span></div>
+    <p class="lede">A sealed-bid launch promises that nobody sees your bid until everyone has bid. Tell takes the launch address, reads only what is public, and reports what an observer already knows. It needs no ABI, no source and no key, and it sends nothing.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="panel" aria-labelledby="pick-title">
+    <div class="tabs" role="tablist">
+      <button class="tab on" id="tab-sim" role="tab" aria-selected="true" aria-controls="pane-sim">Recorded launches</button>
+      <button class="tab" id="tab-live" role="tab" aria-selected="false" aria-controls="pane-live">Any address</button>
+    </div>
+
+    <div id="pane-sim" role="tabpanel" aria-labelledby="tab-sim">
+      <h2 id="pick-title">Pick a launch</h2>
+      <p class="hint">An OpenFour Trade module, its first draft, and seven fixtures: nine sealed-bid launches, each played by four bidders on a local test chain and recorded. This is a simulation with test assets. The auditor that runs here is the real one, replaying the recorded chain data in your browser.</p>
+      <div id="launches" class="launches"></div>
+      <div class="row">
+        <span class="label" id="stage-label">Read the chain as of</span>
+        <div class="seg" role="radiogroup" aria-labelledby="stage-label">
+          <button class="segbtn on" data-stage="sealed" role="radio" aria-checked="true">the last sealed block</button>
+          <button class="segbtn" data-stage="final" role="radio" aria-checked="false">after settlement</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pane-live" role="tabpanel" aria-labelledby="tab-live" hidden>
+      <h2>Audit any commit-reveal launch</h2>
+      <p class="hint">Tell calls the RPC endpoint you give it from this page, with read-only methods. Nothing is sent to any other server.</p>
+      <form id="live-form" class="form">
+        <label>Launch address<input id="live-address" placeholder="0x…" autocomplete="off" spellcheck="false" required pattern="0x[0-9a-fA-F]{40}"></label>
+        <label>RPC endpoint<input id="live-rpc" placeholder="https://…" autocomplete="off" spellcheck="false" required type="url"></label>
+        <label>As of block <span class="opt">(optional)</span><input id="live-at" inputmode="numeric" pattern="[0-9]*" placeholder="latest"></label>
+        <button class="primary" type="submit">Audit</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+  <section id="result" hidden></section>
+</main>
+
+<footer class="wrap foot">
+  <p>Tell analyses hash commit-reveal launches. It is a privacy audit, not a security audit: a pass says nothing about custody or accounting. Fixtures are unaudited test code.</p>
+</footer>
+
+<script src="recordings.js"></script>
+<script src="tell.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

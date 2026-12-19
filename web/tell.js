@@ -302,7 +302,21 @@ function orderedSubsets(items) {
 const CONTEXT_ORDERS = orderedSubsets(['S', 'K', 'H']);
 const CONTEXT_LABEL = { S: 'msg.sender', K: 'address(this)', H: 'block.chainid' };
 
-async function loadCalls(rpc, address, fromBlock, head, notes) {
+// An error that must end the audit, not be treated as a refusal by the RPC.
+const fatal = (message) => Object.assign(new Error(message), { fatal: true });
+
+// Run `fn` over `items`, a few at a time, keeping the order of the results.
+async function inBatches(items, fn, tick) {
+  const WIDTH = 8;
+  const out = [];
+  for (let i = 0; i < items.length; i += WIDTH) {
+    out.push(...(await Promise.all(items.slice(i, i + WIDTH).map(fn))));
+    tick?.(Math.min(i + WIDTH, items.length), items.length);
+  }
+  return out;
+}
+
+async function loadCalls(rpc, address, fromBlock, head, notes, tell = () => {}) {
   const SCAN = 2000; // read whole blocks when the range is this short
   const MAX_REQUESTS = 300;
   const MAX_CALLS = 2000;
@@ -318,6 +332,9 @@ async function loadCalls(rpc, address, fromBlock, head, notes) {
   // is left unread.
   let hi = head;
   const batches = [];
+  const early = new Set();
+  const tooMany = (n, lo) =>
+    fatal(`More than ${n.toLocaleString('en-US')} transactions touch this address in blocks ${lo}–${head}. That is more than one launch produces, so this is probably not a launch contract. To audit it anyway, give a start block close to the launch.`);
   while (hi >= start) {
     const lo = Math.max(start, hi - size + 1);
     if (++requests > MAX_REQUESTS) {
@@ -326,9 +343,15 @@ async function loadCalls(rpc, address, fromBlock, head, notes) {
       break;
     }
     try {
-      batches.unshift(await rpc.call('eth_getLogs', [{ address, fromBlock: hex(lo), toBlock: hex(hi) }]));
+      tell(`Reading logs… blocks ${lo.toLocaleString('en-US')}–${hi.toLocaleString('en-US')} (request ${requests} of at most ${MAX_REQUESTS})`);
+      const logs = await rpc.call('eth_getLogs', [{ address, fromBlock: hex(lo), toBlock: hex(hi) }]);
+      batches.unshift(logs);
+      for (const log of logs) early.add(log.transactionHash);
+      // Stop as soon as it is clear this is not one launch, rather than reading on for minutes.
+      if (early.size > MAX_CALLS) throw tooMany(MAX_CALLS, lo);
       hi = lo - 1;
     } catch (err) {
+      if (err.fatal) throw err;
       if (size > 500) {
         size = Math.max(500, Math.floor(size / 4));
         continue;
@@ -353,10 +376,14 @@ async function loadCalls(rpc, address, fromBlock, head, notes) {
   // read the blocks themselves as well.
   if (head - start + 1 <= SCAN) {
     const found = [];
-    for (let n = start; n <= head; n++) {
-      const b = await rpc.call('eth_getBlockByNumber', [hex(n), true]);
-      for (const tx of b?.transactions ?? []) if (tx.to && tx.to.toLowerCase() === address) found.push(tx.hash);
-    }
+    const numbers = [];
+    for (let n = start; n <= head; n++) numbers.push(n);
+    const blocks = await inBatches(
+      numbers,
+      (n) => rpc.call('eth_getBlockByNumber', [hex(n), true]),
+      (done, all) => tell(`Reading blocks… ${done.toLocaleString('en-US')} of ${all.toLocaleString('en-US')}`),
+    );
+    for (const b of blocks) for (const tx of b?.transactions ?? []) if (tx.to && tx.to.toLowerCase() === address) found.push(tx.hash);
     for (const h of found) {
       if (!seen.has(h)) {
         seen.add(h);
@@ -367,14 +394,17 @@ async function loadCalls(rpc, address, fromBlock, head, notes) {
     notes.push(`The range is longer than ${SCAN} blocks, so only calls that emit a log were read.`);
   }
   if (hashes.length > MAX_CALLS) {
-    throw new Error(`${hashes.length} transactions touch this address in blocks ${start}–${head}. That is more than one launch produces; pass a start block to narrow the range.`);
+    throw tooMany(MAX_CALLS, start);
   }
   const stamps = new Map();
   const calls = [];
   let indirect = 0;
-  for (const hash of hashes) {
-    const tx = await rpc.call('eth_getTransactionByHash', [hash]);
-    const rc = await rpc.call('eth_getTransactionReceipt', [hash]);
+  const fetched = await inBatches(
+    hashes,
+    async (hash) => [hash, await rpc.call('eth_getTransactionByHash', [hash]), await rpc.call('eth_getTransactionReceipt', [hash])],
+    (done, all) => tell(`Reading transactions… ${done.toLocaleString('en-US')} of ${all.toLocaleString('en-US')}`),
+  );
+  for (const [hash, tx, rc] of fetched) {
     if (!tx || !rc || rc.status !== '0x1') continue;
     if (!tx.to || tx.to.toLowerCase() !== address) {
       indirect++;
@@ -414,18 +444,20 @@ async function loadCalls(rpc, address, fromBlock, head, notes) {
   return calls;
 }
 
-async function findDeployBlock(rpc, address, head) {
+async function findDeployBlock(rpc, address, head, tell = () => {}) {
   try {
     let lo = 0;
     let hi = head;
     while (lo < hi) {
+      tell(`Finding the deployment block… within ${(hi - lo).toLocaleString('en-US')} blocks`);
       const mid = Math.floor((lo + hi) / 2);
       const code = await rpc.call('eth_getCode', [address, hex(mid)]);
       if (code && code !== '0x') hi = mid;
       else lo = mid + 1;
     }
     return lo;
-  } catch {
+  } catch (err) {
+    if (err.fatal) throw err;
     return null;
   }
 }
@@ -582,6 +614,8 @@ const LIBRARY = [
 async function audit(rpc, addressInput, opts = {}) {
   const address = addressInput.toLowerCase();
   const notes = [];
+  // `onStatus` receives one line of text for each step; it may throw to cancel the audit.
+  const tell = opts.onStatus ?? (() => {});
   const chainId = BigInt(await rpc.call('eth_chainId', []));
   const head = opts.at ?? Number(await rpc.call('eth_blockNumber', []));
   let code;
@@ -593,7 +627,7 @@ async function audit(rpc, addressInput, opts = {}) {
   if (!code || code === '0x') throw new Error(`No contract at ${address} as of block ${head}.`);
   let from = opts.from;
   if (from === undefined) {
-    const deployed = await findDeployBlock(rpc, address, head);
+    const deployed = await findDeployBlock(rpc, address, head, tell);
     if (deployed === null) {
       from = Math.max(0, head - 4999);
       notes.push('The RPC keeps no history, so the deployment block is unknown; the last 5,000 blocks were read.');
@@ -606,7 +640,7 @@ async function audit(rpc, addressInput, opts = {}) {
   let largestDeposit = 0n;
   const fmtBid = (v) => `${formatAmount(v)} ${v <= largestDeposit ? symbol : 'units'}`;
 
-  const calls = await loadCalls(rpc, address, from, head, notes);
+  const calls = await loadCalls(rpc, address, from, head, notes, tell);
 
   // Pass 1: walk the calls in order. A call either opens an earlier commitment or, if it
   // carries a high-entropy word, is taken as a new commitment.

@@ -43,7 +43,7 @@ h3 { font-size: 17px; margin: 0; }
 .segbtn { background: none; border: 0; color: var(--muted); font: inherit; font-size: 15px; padding: 7px 14px; cursor: pointer; }
 .segbtn + .segbtn { border-left: 1px solid var(--line); }
 .segbtn.on { background: #232a35; color: var(--text); }
-.form { display: grid; grid-template-columns: 1fr 1fr 150px auto; gap: 12px; align-items: end; }
+.form { display: grid; grid-template-columns: 1fr 1fr 130px 130px auto; gap: 12px; align-items: end; }
 .form label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
 .opt { color: #6f7887; }
 input { background: #0d1015; border: 1px solid var(--line); border-radius: 6px; color: var(--text); font: 14px var(--mono); padding: 9px 10px; width: 100%; }

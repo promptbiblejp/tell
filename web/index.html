@@ -41,6 +41,7 @@
       <form id="live-form" class="form">
         <label>Launch address<input id="live-address" placeholder="0x…" autocomplete="off" spellcheck="false" required pattern="0x[0-9a-fA-F]{40}"></label>
         <label>RPC endpoint<input id="live-rpc" placeholder="https://…" autocomplete="off" spellcheck="false" required type="url"></label>
+        <label>From block <span class="opt">(optional)</span><input id="live-from" inputmode="numeric" pattern="[0-9]*" placeholder="deployment"></label>
         <label>As of block <span class="opt">(optional)</span><input id="live-at" inputmode="numeric" pattern="[0-9]*" placeholder="latest"></label>
         <button class="primary" type="submit">Audit</button>
       </form>

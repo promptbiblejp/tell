@@ -95,6 +95,11 @@
       const report = await audit(source, address, {
         ...opts,
         onProgress: (n) => mine === run && status(`Trying candidate amounts… ${n.toLocaleString('en-US')} hashes`),
+        onStatus: (text) => {
+          // A newer run has started: stop this one instead of letting it keep calling the RPC.
+          if (mine !== run) throw Object.assign(new Error('superseded'), { fatal: true });
+          status(text);
+        },
       });
       if (mine !== run) return;
       status('');
@@ -157,6 +162,7 @@
   $('live-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const at = $('live-at').value.trim();
-    execute(new HttpRpc($('live-rpc').value.trim()), $('live-address').value.trim(), { at: at ? Number(at) : undefined }, {});
+    const from = $('live-from').value.trim();
+    execute(new HttpRpc($('live-rpc').value.trim()), $('live-address').value.trim(), { at: at ? Number(at) : undefined, from: from ? Number(from) : undefined }, {});
   });
 })();

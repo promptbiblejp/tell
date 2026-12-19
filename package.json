@@ -1,0 +1,15 @@
+{
+  "name": "tell",
+  "version": "0.1.0",
+  "description": "Reads what a sealed-bid token launch leaves in public and reports what an observer can learn.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build": "forge build",
+    "test": "node --test",
+    "record": "node scenario/record.mjs",
+    "web": "node scenario/bundle.mjs",
+    "audit": "node cli.mjs"
+  }
+}

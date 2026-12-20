@@ -14,6 +14,9 @@ OpenFour's module rules, together with the flawed first draft that Tell caught.
 
 Built for the BNB Privacy Hackathon, Four.meme track (*Private Moves, Public Memes*).
 
+- Demo video (2:19): https://youtu.be/yediyk4mFEE
+- Live page, runs in the browser: https://promptbiblejp.github.io/tell/
+
 ## The problem
 
 Sealed-bid and commit-reveal launches are the most common way builders try to stop sniping and

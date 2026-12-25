@@ -1,7 +1,7 @@
 {
   "name": "tell",
-  "version": "0.1.0",
-  "description": "Reads what a sealed-bid token launch leaves in public and reports what an observer can learn.",
+  "version": "0.2.0",
+  "description": "Reads what a sealed-bid token launch leaves in public and reports what an observer can learn. Ships with Sealed Allocation, an OpenFour preset.",
   "type": "module",
   "license": "MIT",
   "private": true,

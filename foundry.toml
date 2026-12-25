@@ -3,6 +3,8 @@ src = "contracts"
 out = "out"
 cache_path = "cache"
 libs = []
+# contracts/openfour is built by openfour/build.mjs with OpenFour's compiler settings (0.8.24, viaIR).
+skip = ["contracts/openfour/**"]
 solc = "0.8.26"
 offline = true
 optimizer = true

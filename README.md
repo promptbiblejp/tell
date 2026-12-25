@@ -9,12 +9,15 @@ often the bids themselves.
 It needs no ABI, no source code and no key. It never sends a transaction. The report comes out in
 the format OpenFour asks module developers to attach to a submission.
 
-It ships with `SealedAllocationTradeModule`, a sealed-allocation Trade module written to
-OpenFour's module rules, together with the flawed first draft that Tell caught.
+It ships with **Sealed Allocation**, an OpenFour preset that shares out the first tranche of a
+launch by sealed bids instead of a race. The preset has run under the real OpenFourCore, on a
+fork of BNB Smart Chain testnet made with OpenFour's own fork-deploy script: 41 checks, from
+registration to migration, all passing. The flawed first draft that Tell caught is kept beside
+it.
 
 Built for the BNB Privacy Hackathon, Four.meme track (*Private Moves, Public Memes*).
 
-- Demo video (2:19): https://youtu.be/yediyk4mFEE
+- Demo video (2:19): https://youtu.be/yediyk4mFEE (recorded at version 0.1, before the run under the real Core)
 - Live page, runs in the browser: https://promptbiblejp.github.io/tell/
 
 ## The problem
@@ -51,9 +54,9 @@ what an observer holds while bids are supposed to be sealed.
 
 ## Try it
 
-The web page runs the auditor in your browser on nine recorded launches. Open `web/index.html`
-(it works from a local file) or the hosted copy at
-<https://promptbiblejp.github.io/tell/>.
+The web page runs the auditor in your browser on nine recorded launches: two round books that
+the real OpenFourCore created on a testnet fork, and seven fixtures. Open `web/index.html` (it
+works from a local file) or the hosted copy at <https://promptbiblejp.github.io/tell/>.
 
 From the command line, against any RPC endpoint:
 
@@ -63,49 +66,219 @@ node cli.mjs 0xYourLaunch --rpc https://your-rpc [--at <block>]
 
 The exit code is 0 for a pass and 1 otherwise, so it can gate a submission in CI.
 
-To reproduce everything from scratch you need Node.js (written on version 24) and Foundry (`forge`, `anvil`):
+To reproduce everything from scratch you need Node.js (developed and tested on version 24) and
+Foundry (`forge`, `anvil`). `foundry.toml` pins solc 0.8.26 and builds offline, so that compiler
+must already be installed. If it is not, take `offline = true` out of `foundry.toml` for the first
+build. Run the build first: the tests read its output.
 
 ```
 npm run build     # compile the fixtures
-npm test          # play the launches on a local chain and audit them (about 2 minutes)
-npm run record    # re-record the launches and write reports/
+npm test          # 58 tests: a local chain, and the committed records (about 2 minutes)
+npm run record    # re-record the fixtures, re-audit the kept OpenFour run, write reports/
 npm run web       # rebuild web/tell.js and web/recordings.js
 ```
 
-There are no npm dependencies.
+The auditor, the command line, the page and the tests have no npm dependencies. `openfour/` has
+two, used only to compile the preset with OpenFour's settings and to drive the fork run: `solc`
+0.8.24 and `ethers`. What they produce is committed (`openfour/artifacts/`, `openfour/record/`),
+so `npm test` needs neither. `openfour/README.md` has the steps to repeat the fork run.
 
-## The OpenFour module
+## Sealed Allocation, an OpenFour preset
 
-`contracts/openfour/SealedAllocationTradeModule.sol` is a Trade module for OpenFour
-(`module.trade.sealed_allocation`). Before trading opens, each bidder commits to the token
-amount they want and posts the same bond as everyone else. After the commit window they
-reveal. If demand exceeds the amount on offer, everyone is scaled down by the same factor.
-`evaluate` then lets each bidder buy up to their allocation through OpenFourCore, at the price
-the preset's Curve module sets. Snipers and copy-bidders have nothing to read while it matters.
+A bonding-curve launch rewards whoever buys first, so the opening is a race that bots win.
+Sealed Allocation replaces the race for the first tranche with sealed bids. It reuses the
+token, vault, curve and migrate modules of OpenFour's Bonding V1 preset and adds three
+contracts (`contracts/openfour/`):
+
+| Contract | OpenFour slot | What it does |
+| --- | --- | --- |
+| `SealedAllocationData` | CustomData, `module.data.sealed_allocation` | The round book: sealed bids, bonds, each bidder's share, and how much of it the bidder has bought, as Core reports it. |
+| `SealedAllocationTradeModule` | Trade, `module.trade.sealed_allocation` | Read-only. Tells Core who may buy and how much, from the round book. |
+| `SealedAllocationPresetValidator` | Preset validator | Refuses a launch whose round and sale disagree, then asks the Bonding V1 validator. |
+
+A launch goes through four stages.
+
+1. **Commit.** Each bidder sends `keccak256(abi.encode(amount, salt, bidder, roundBook, chainId))`
+   and the same bond as everyone else. Nobody can trade, and a creation that carries a presale
+   buy for the creator is refused.
+2. **Reveal.** Bidders open their bids. A bid above `maxBid` cannot be opened.
+3. **Exclusive window.** Only bidders who revealed may buy, through `Core.buy`, up to their
+   allocation: their bid, or their pro-rata share when demand exceeded the offer. The price is
+   the curve's.
+4. **Public.** Anyone may buy. Bonds are settled: returned in proportion to the allocation the
+   bidder bought, forfeited when the bid was never opened.
 
 - **Private, and until when:** each bidder's amount, until the reveal window opens.
-- **Public throughout:** who bid, how many, when, and the bond. After reveal, every amount.
-- **Who can verify the rules:** anyone, from the module's public state.
-
-It follows OpenFour's module rules: one token bound in `init`, a stable `descriptor()`, a
-schema that mirrors the params, a view-only `evaluate` that reports an ordinary rejection as
-`allowed=false` with ABI-encoded `revertData`. Purchases already made are read from the
-preset's CustomData module, as FairLaunch does.
+- **Public throughout:** who bid, how many, when, the bond, and the round's parameters. After
+  reveal, every opened amount.
+- **Who can verify the rules:** anyone, from the round book's public state.
 
 | | Tell, last sealed block | Tell, after settlement |
 | --- | --- | --- |
-| First draft: took a salt, left it out of the hash | High: 4 of 4 bids recovered | High |
-| The module | no finding | Pass |
+| First draft: took a salt, left it out of the hash | High: 4 of 4 bids recovered | High; the bid that was never opened is recovered too |
+| The round book | no finding | Pass; the bid that was never opened stays sealed |
+
+Both rows were read from round books that OpenFourCore itself created (next section).
+
+### Under the real OpenFourCore
+
+OpenFour's developer kit ships no source for OpenFourCore; module authors get a `MockFourCore`
+to test against. The only way to know a module works under Core is to run it under the
+deployed one. `openfour/` takes the preset through OpenFour's developer path:
+
+1. `fork-deploy.mjs` runs OpenFour's `developer/fork-deploy/fork-from-chain.js`, unmodified, on
+   a local fork of BNB Smart Chain testnet. That script creates a Registry, a Core, a Tools and
+   a FeeRouter owned by a throwaway key, as proxies over the implementations OpenFour deployed
+   on testnet. The Core implementation is `0xEDF713d363b481cFB1824De1312c88D0bA541033`, the
+   one the public Core proxy on testnet runs.
+2. `run.mjs` registers the modules and the preset (`Registry.upsertModule`, `upsertPreset`),
+   creates a token (`Core.createToken`), plays a sealed round with four bidders, trades
+   (`Core.buy`, `Core.sell`), settles the bonds, buys out the sale and lets Core migrate the
+   token. It checks every step and writes `openfour/record/fork-run.json`.
+
+All 41 checks passed. Among them:
+
+- The module code deployed on the fork is byte for byte the committed artifacts, built with
+  OpenFour's compiler settings (solc 0.8.24, viaIR, 200 runs).
+- `OpenFourTools.getPresetEncodeSchemas` serves the round's schema, and a form encoded by it
+  equals `abi.encode(Config)`. A frontend can render the launch form without knowing the module.
+- `Core.createToken` is refused with the validator's own error for each broken relation between
+  the round and the sale.
+- While bids are sealed, `Core.buy` is refused. So is a creation with a creator presale.
+- A revealed bidder buys exactly up to the pro-rata allocation; one wei more is refused. Core's
+  `afterHook` records the purchase in the round book, in one storage slot. Selling is never
+  restricted. Once the round is public a buy writes nothing to the round book.
+- Four bidders, four outcomes for the same 0.05 bond: bought the whole allocation, 0.05 back;
+  bought a quarter, 0.0125 back; revealed and bought nothing, forfeited; never revealed,
+  forfeited. 0.1375 reaches the treasury and the round book is left empty.
+- The round does not strand the launch: after the exclusive window the rest of the sale is
+  bought out and Core migrates the token, calling `onMigrate` on the round book.
+- Tell, pointed at the round book Core created: no bid recovered while sealed, Pass at the end.
+  Pointed at the draft: all four bids recovered.
+
+The run also showed three things a mock cannot.
+
+- **A Trade module's reason does not reach the wallet.** OpenFour's developer guide says Core
+  bubbles a module's `revertData` unchanged, and the starter's `MockFourCore` does. The Core
+  on testnet reverts with the four bytes of `CoreErrTradeRejected()` instead, the error its
+  integration guide lists. `OpenFourTools.estimateBuy` does not revert for a buy Core would
+  refuse, and neither Core nor Tools has a call that returns the reason. A frontend that wants
+  to say "trading opens at 14:00" has to call the Trade module's `evaluate` itself. A
+  validator's error does come through `Core.createToken` unchanged.
+- **Every trade pays for the preset's name and description.** In each trade the run traced,
+  buy or sell, the FeeRouter calls `Registry.getPreset`, which returns the whole preset
+  record, strings included. Reading Bonding V1's record costs 34,824 gas inside a trade, and
+  each storage slot of text is about 2,250 of that. A preset author who writes a long
+  description charges every trader for it, on every trade. Sealed Allocation keeps its name,
+  description and version within 31 bytes each, one slot apiece, and costs 30,324 to read.
+- **OpenFour's `fork-from-chain.js` can stop on a local node** with "nonce has already been
+  used", because ethers reuses an account's nonce for 250 ms. `fork-deploy.mjs` avoids it
+  without changing the script, by deciding when blocks are mined.
+
+**What is and is not real here.** The Core, Registry, Tools, token, vault, curve and migrate
+code is OpenFour's own, read from BNB Smart Chain testnet. The chain is a local fork, the
+Registry and Core proxies belong to a throwaway key, and every asset is a test asset. Nothing
+was sent to a public network, and the preset is not on OpenFour's public Registry, where only
+OpenFour can put it. Registration used the same Registry calls as the starter's `register.js`,
+not that script. The contracts are unaudited.
+
+**Where it departs from OpenFour's checklist, on purpose.** The checklist says state writes are
+Core-only. Bidders call `commit`, `reveal` and `settleBond` on the round book directly: a bid
+sent through Core would sit in Core's calldata, and Core has no call for an action that comes
+before a trade. Those functions move no token and no quote asset. They hold the caller's own
+bond and write the caller's own entry.
+
+### What the round costs in gas
+
+From the receipts and traces of the same run (`gas` in `openfour/record/fork-run.json`).
+
+A bidder makes three calls to the round book, once each:
+
+| Call | Gas |
+| --- | ---: |
+| `commit` | 60,265 |
+| `reveal` | 109,207 |
+| `settleBond` | 80,342 |
+
+What the round adds to a trade through Core, beside the same trade on Bonding V1:
+
+| Trade through Core | Sealed Allocation | Bonding V1 | Added |
+| --- | ---: | ---: | ---: |
+| A bidder's first buy in the exclusive window | 594,111 | 533,081 | +61,030 |
+| The same bidder's next buy | 474,411 | 430,481 | +43,930 |
+| A new buyer once the round is public | 469,064 | 447,533 | +21,531 |
+| A sell | 425,214 | 410,835 | +14,379 |
+
+Where the difference comes from, call by call inside one buy:
+
+| Call inside one buy | First buy in the window | Next buy | Once public | Bonding V1 |
+| --- | ---: | ---: | ---: | ---: |
+| `evaluate` on the Trade module | 58,818 | 58,818 | 39,635 | 15,706 |
+| `afterHook` on the round book | 26,456 | 9,356 | 6,140 | none |
+| `Registry.getPreset`, called by the FeeRouter | 30,324 | 30,324 | 30,324 | 34,824 |
+
+- **Inside the exclusive window** the Trade module asks the round book four questions, and
+  the round book records how much of the allocation the bidder has used: one storage slot,
+  written for the first time by the bidder's first buy.
+- **Once the round is public** the Trade module asks one question, `publicAt`, and a trade
+  no longer writes to the round book. What the round leaves on every later trade of the token
+  is about 21,500 gas on a buy and 14,400 on a sell. Most of it is the cost of reaching the
+  round book through its proxy: on a buy the Trade module pays it to ask that one question,
+  and on a sell Core's `afterHook` pays it with nothing to ask or record.
+- **The preset record is cheaper to read than Bonding V1's** (last row). That takes about
+  4,500 gas off every trade.
+- **The comparison is like for like.** The baseline is Bonding V1 itself, registered once more
+  under a new id on the same fork, and a throwaway trade goes first. Both matter. The first
+  trade a new FeeRouter routes wrote eight of the FeeRouter's storage slots for the first
+  time, and each preset's first trade three; a first write costs about 17,000 gas more than a
+  later one. A comparison that lets only one side pay for those is wrong by that much. The
+  run checks that, outside the round book, each trade writes as many slots for the first time
+  as the trade it is compared with.
+
+### What review changed
+
+Version 0.1 kept the round inside the Trade module and was only ever run against a mock.
+Re-reading it the way Tell asks a reviewer to read a launch found four weaknesses. Each is
+fixed and has a test.
+
+| Weakness in 0.1 | Now |
+| --- | --- |
+| A revealed amount had no cap. One bid near 2^256 took the whole offer and made every later reveal overflow, so the honest bidders lost their bonds. | `maxBid` caps a bid; the offer is at most 2^128. |
+| Bidding more than you wanted cost nothing, so pro-rata rewarded exaggeration. | The bond returns only in proportion to the allocation actually bought. This prices an unused allocation; a buy that is sold straight back still counts, as listed below. |
+| There was no public stage. An allocation left unbought stranded the sale. | After the exclusive window anyone may buy; under the real Core the launch sold out and migrated. |
+| The round's state lived in the Trade module, which OpenFour's rules say must only read. | It lives in a CustomData module, and Core records purchases there through `afterHook`. |
+
+A fifth was found while writing this page: a creator could set a reveal window of one second,
+so that nobody could open a bid and every bond went to the address the creator named. Each
+window now lasts between ten minutes and seven days, enforced by the round book itself and
+again by the validator.
+
+### What the mechanism does not do
+
+- It seals amounts, not participation. Who bid, and when, is public from the first block.
+- It does not stop one person from bidding with several addresses. Each address posts a bond
+  that returns only if its allocation is bought, so the bond prices exaggeration and withheld
+  reveals, not extra identities.
+- A bidder who watches the first reveals can still decide not to open their own bid. That costs
+  the bond.
+- The bond counts what a bidder bought in the exclusive window, not what they kept. Selling is
+  never restricted, so a bidder can buy the whole allocation, sell it in the same window and
+  still get the bond back. An exaggerated bid therefore costs the trading fees and the price
+  moved by that round trip, not the bond itself. Counting sells against the allocation would
+  close this, at the price of a hook write on every sell.
+- An allocation fixes how much a bidder may buy, not the price. The price is the curve's, so
+  inside the exclusive window an earlier buyer pays less than a later one.
+- If trading in the token is paused during the exclusive window, bidders cannot buy and their
+  bonds are forfeited as if they had chosen not to.
+- It is not free. Every trade of the token, for as long as it trades, costs more gas than on
+  Bonding V1: the figures are under "What the round costs in gas".
+- Forfeited bonds go to an address the creator sets, which gives a creator a reason to want
+  bidders to fail. The minimum window lengths, and the fact that every parameter is public
+  before anyone commits, are the guards. A creator who wants no such incentive can name a burn
+  address.
 
 `docs/openfour-privacy-checklist.md` proposes a privacy section for OpenFour's checklist, one
 item per Tell check.
-
-**What is and is not real here.** OpenFourCore is closed source. The module is compiled against
-OpenFour's published interfaces and exercised with the `MockFourCore` from OpenFour's own
-starter, which is how that starter tests its modules: call `evaluate`, pass the result to
-`enforceTradeResult`. It has not run under the real Core, is not registered on any Registry,
-and was compiled with solc 0.8.26 without viaIR, not OpenFour's 0.8.24 with viaIR. The token
-and CustomData it reads are stubs. It is unaudited.
 
 ## The fixtures
 
@@ -138,12 +311,13 @@ core/keccak.mjs   Keccak-256, written out so the auditor has no dependencies
 core/rpc.mjs      HttpRpc (live), Recorder (keeps every answer), Replay (answers from a file)
 core/audit.mjs    the auditor: address in, findings out
 core/report.mjs   the OpenFour report format
-contracts/        fixtures, hold-out launches, and openfour/ (the Trade module)
+contracts/        fixtures, hold-out launches, and openfour/ (the preset's three contracts)
+openfour/         the preset built with OpenFour's settings, the fork run, and its record
 docs/             proposed privacy section for the OpenFour checklist
 cli.mjs           command line
-scenario/         plays the fixtures on anvil, records them, builds the web bundle
+scenario/         plays the launches on anvil, records them, builds the web bundle
 web/              static page; tell.js is core/ joined into one script
-test/             end-to-end tests
+test/             tests
 ```
 
 1. Read every log of the address, then the transaction and receipt behind each.
@@ -176,31 +350,63 @@ reproduced by anyone from the address and block number.
 **What Tell itself exposes:** nothing. It reads public data, holds no keys, stores nothing and
 sends no transaction. The web page talks only to the RPC endpoint the user types in.
 
+**Sealed Allocation against the same adversary.**
+
+| The adversary tries to | What stops it, and where it is tested |
+| --- | --- |
+| read a bid from its commitment | A 32-byte salt chosen by the bidder is hashed with the amount. Tell recovers nothing at the last sealed block, on the round book Core created. |
+| read a bid from anything else | The bond is the same for everyone and the commit call carries one word. While sealed, the round book and the Trade module answer the same for a large bid, a small bid and no bid. |
+| copy someone's commitment | The hash includes the bidder, the round book and the chain id. A copied commitment cannot be opened by the copier. |
+| buy before the bidders | `Core.buy` is refused until the reveal window closes, for everyone. A creation with a creator presale is refused. |
+| take the whole offer, or break the round, with one huge bid | `maxBid`. A commitment to more cannot be opened and forfeits its bond. |
+| win a larger share by exaggerating | The bond returns only in proportion to the allocation bought. |
+| watch the reveals, then walk away | The bond is forfeited. |
+| as creator: trap the bonds | Windows last between ten minutes and seven days. Anyone may settle a bidder's bond for them; the refund goes to the bidder. A treasury that cannot receive holds up the sweep, never a refund. |
+
+What it leaves open is listed under "What the mechanism does not do".
+
 ## Tests
 
-`npm test` plays all seven fixtures on a fresh local chain and audits each contract from its
-address alone, at two blocks. Eleven tests check that every planted leak is reported with the
-right severity and the exact recovered amounts, that no fixture reports a leak it does not have,
-that the reference passes, that a recording replays to the same report with no network, and that
-an address without code is refused.
+`npm test` runs 58 tests in about two minutes. It needs `anvil` and the output of
+`npm run build`; it needs no network.
 
-Five tests (`test/openfour.test.mjs`) cover the OpenFour module: rejections reach
-`MockFourCore` as the module's own errors, a revealed bidder may buy exactly the pro-rata
-allocation, `init` runs once, the draft loses all four bids to Tell, and the fixed module
-passes.
+- **The auditor, 11 tests** (`test/audit.test.mjs`). All seven fixtures are played on a fresh
+  local chain and audited from their address alone, at two blocks: every planted leak is
+  reported with the right severity and the exact recovered amounts, no fixture reports a leak
+  it does not have, the reference passes, a recording replays to the same report with no
+  network, and an address without code is refused.
+- **Hold-out launches, 3 tests** (`test/holdout.test.mjs`). Tell was written alongside the
+  fixtures, so these use launches shaped differently on purpose (`contracts/Holdout.sol`): bids
+  that are not round numbers, a token deposit with packed encoding and other names and argument
+  orders, and a contract that emits no events. The first version of Tell failed two of the
+  three. Those failures, and a false alarm on a live token contract, are fixed and now covered.
+- **The preset, 26 tests** (`test/openfour.test.mjs`). The six tests OpenFour asks of a new
+  module: `init` runs once, only Core writes through the hooks, a context for another token is
+  refused, the schema round-trips, Core's path allows and rejects, and the validator passes in
+  range and refuses out of range. Then the mechanism at its edges: the first and last second of
+  every window, how many questions the Trade module puts to the round book in each stage and
+  how many storage slots Core's hook writes, a bid near 2^256, a copied commitment, partial
+  fills, bonds, a treasury and a bidder that cannot receive coin, and six random rounds checked
+  for the invariants (no allocation above its bid, never more than the offer in total, every
+  bond either returned or forfeited). Then the build: the committed artifacts match the
+  sources and OpenFour's compiler settings.
+- **The records, 18 tests** (`test/record.test.mjs`), with no node at all. The committed run
+  under the real Core has every check passing and none missing; the modules that ran are the
+  artifacts in this repository; the numbers add up; the gas comparison is like for like, and
+  the tables and figures in this file are the ones in the record; Tell, replaying the RPC
+  answers kept during that run, reaches the same verdicts offline; and every recording on the
+  web page replays to the result its label claims.
 
-Tell was written alongside the fixtures, so three more tests (`test/holdout.test.mjs`) use
-launches shaped differently on purpose (`contracts/Holdout.sol`): bids that are not round
-numbers, a token deposit with packed encoding and other names and argument orders, and a
-contract that emits no events. The first version of Tell failed two of the three. Those
-failures, and a false alarm on a live token contract, are fixed and now covered.
+The run under the real Core (`openfour/run.mjs`, 41 checks) is not part of `npm test`, because
+it needs a fork of BNB Smart Chain testnet. Its result is committed, and the tests above fail
+if the sources, the artifacts and that record stop agreeing.
 
 ## Known limitations
 
 - **Hash commit-reveal only.** Launches sealed with FHE or zero-knowledge proofs are out of
   scope; Tell would report that it found no commitment.
 - **Direct calls only.** Bids placed through a router or a smart account are counted and
-  skipped. (An OpenFour sealed module takes its commits directly, so this does not affect it.)
+  skipped. (An OpenFour sealed round takes its commits directly, so this does not affect it.)
 - **Long ranges need logs.** Over more than 2,000 blocks, transactions are found through
   `eth_getLogs`, so a call that emits no log is missed. Within 2,000 blocks Tell reads the
   blocks themselves and misses nothing.
@@ -210,15 +416,19 @@ failures, and a false alarm on a live token contract, are fixed and now covered.
   silent and settles; binding to the bidder shows only after the first reveal. The report says
   so under "Not checkable at this block".
 - **The amount search is a grid.** Tell tries multiples of 0.001 of the native coin up to the
-  largest deposit and round numbers of up to three significant digits at any scale, with at most a one-byte salt before any reveal. A bid off the grid is not
-  recovered while sealed, and the report prints the search space. Once a reveal shows the
-  layout, a commitment with no real salt is reported as High whether or not the grid hit.
+  largest deposit and round numbers of up to three significant digits at any scale, with at
+  most a one-byte salt before any reveal. Layouts with that salt are searched more coarsely:
+  the step grows tenfold until the search fits its budget (0.01 in the recorded runs), and the
+  round numbers are left out. A bid off the grid is not recovered while sealed, and the report
+  prints the search space. Once a reveal shows the layout, a commitment with
+  no real salt is reported as High whether or not the grid hit.
 - **Past state.** Balance and storage history need an archive RPC. Without one, those checks are
   listed as not made.
-- **Public networks.** Every finding so far comes from the local chain. On BNB Smart Chain
-  testnet Tell has only been run read-only against a contract that is not a launch (wrapped
-  BNB), which it correctly reports as not applicable. Some public endpoints refuse
-  `eth_getLogs` or keep no history; Tell narrows the range and says what it could not read.
+- **Public networks.** Every finding so far comes from a local chain or a local fork of BNB
+  Smart Chain testnet. On the public testnet itself Tell has only been run read-only against a
+  contract that is not a launch (wrapped BNB), which it correctly reports as not applicable.
+  Some public endpoints refuse `eth_getLogs` or keep no history; Tell narrows the range and
+  says what it could not read.
 - **Not a security audit.** A pass says nothing about custody, accounting or access control.
 
 ## Misuse
@@ -240,19 +450,20 @@ OpenFour's own review format.
 
 ## Path to OpenFour
 
-- **Now:** a Trade module written to OpenFour's rules, audited by Tell; a report in the layout
-  of OpenFour's `audit.md` that can be attached to a submission pack as written; and a
+- **Done:** a preset written to OpenFour's rules, registered and run under the real Core on a
+  fork of BNB Smart Chain testnet, from `createToken` to migration; Tell's report on it in the
+  layout of OpenFour's `audit.md`, which can be attached to a submission pack as written; and a
   proposed privacy section for the checklist.
-- **Next milestone:** take the module through OpenFour's own path: fork-deploy on BNB Smart
-  Chain testnet, register the preset on the fork Registry, create a token, and run a sealed
-  round and a buy under the real Core. Then submit it with Tell's report through the Builder
-  Form.
+- **Next:** the same run on public BNB Smart Chain testnet, which OpenFour's fork-deploy script
+  supports and which needs only test BNB; registration through the starter's `register.js`;
+  then `pack-submit.js` and the Builder Form, with Tell's report attached.
 
 ## Licence
 
 MIT. The code was written for this hackathon by Funya, with an AI coding assistant.
 
-Five files under `contracts/openfour/interfaces`, `libraries` and `helpers` are unmodified
+Seven files under `contracts/openfour/interfaces`, `libraries` and `helpers` are unmodified
 copies from `four-meme-community/openfour-docs` (commit `079a45e`), each marked MIT in its
 header: `OpenFourTypes.sol`, `ITagDescriptor.sol`, `IOpenFourTradeModule.sol`,
-`IOpenFourModuleSchema.sol`, `MockFourCore.sol`. Everything else is original.
+`IOpenFourModuleSchema.sol`, `IOpenFourCustomDataModule.sol`, `IOpenFourPresetValidator.sol`,
+`MockFourCore.sol`. Everything else is original.

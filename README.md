@@ -2,6 +2,11 @@
 
 **What a sealed bid still tells.**
 
+Every sealed launch says its bids stay hidden. Tell is the check on that claim. Measured on
+twelve sealed-bid contracts that other people deployed and used, the sealed bids told an
+observer something before the reveal on eight: the bid itself, a bound on it, or its size.
+Every finding was confirmed against the published source.
+
 A sealed-bid launch promises that nobody sees your bid until everyone has bid. Tell takes the
 address of such a launch, reads only what is public, and reports what an observer already knows:
 often the bids themselves.
@@ -32,7 +37,9 @@ initialisation, custody, fees and migration. It has no item about what a mechani
 launch can pass every line of it and still publish every bid.
 
 Tell is that missing step. Its users are the builder of a privacy launch mechanism, before
-submitting it, and the reviewer who has to decide whether "sealed" is true.
+submitting it, and the reviewer who has to decide whether "sealed" is true. The section it
+would add to that checklist is filed with OpenFour:
+https://github.com/four-meme-community/openfour-docs/issues/4
 
 ## What it checks
 
@@ -278,7 +285,8 @@ again by the validator.
   address.
 
 `docs/openfour-privacy-checklist.md` proposes a privacy section for OpenFour's checklist, one
-item per Tell check.
+item per Tell check. It is filed with OpenFour as
+[openfour-docs issue 4](https://github.com/four-meme-community/openfour-docs/issues/4).
 
 ## The fixtures
 
@@ -588,7 +596,7 @@ OpenFour's own review format.
 - **Done:** a preset written to OpenFour's rules, registered and run under the real Core on a
   fork of BNB Smart Chain testnet, from `createToken` to migration; Tell's report on it in the
   layout of OpenFour's `audit.md`, which can be attached to a submission pack as written; and a
-  proposed privacy section for the checklist.
+  proposed privacy section for the checklist, filed with OpenFour as openfour-docs issue 4.
 - **Next:** the same run on public BNB Smart Chain testnet, which OpenFour's fork-deploy script
   supports and which needs only test BNB; registration through the starter's `register.js`;
   then `pack-submit.js` and the Builder Form, with Tell's report attached.

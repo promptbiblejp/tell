@@ -1,0 +1,652 @@
+{
+  "what": "The Sealed Allocation preset registered on a developer-owned fork of BNB Smart Chain testnet and run under the real OpenFourCore implementation. Test assets only; nothing was sent to a public network.",
+  "ranAt": "2026-12-25T08:38:37.093Z",
+  "version": "0.2.0",
+  "chain": {
+    "chainId": 97,
+    "client": "anvil/v1.8.3",
+    "upstream": "https://bsc-testnet.publicnode.com",
+    "firstBlockOfThisRun": 150503906,
+    "sealedBlock": 150503930,
+    "finalBlock": 150503962,
+    "lastBlockOfThisRun": 150503965
+  },
+  "openFour": {
+    "madeBy": "developer/fork-deploy/fork-from-chain.js in four-meme-community/openfour-docs",
+    "docsCommit": "079a45e9c3358c9f357c84f336c7d915c9f0e9fc",
+    "sourceList": "developer/fork-deploy/source/bsctestnet.json",
+    "publicDeployment": {
+      "registry": "0xE5014c0616e528B0ABF7CC120A58032c1FbE7060",
+      "feeRouter": "0x5BEA99298A6E731897ef2516EafC1f0289e0cc87",
+      "core": "0xd6DAC7815A3B007822E0829bcDB3f193041285Db",
+      "createDeployer": "0x8B67c37f17856B13Ff86A33Cc5386bC0A589D37B",
+      "tools": "0xdECbE01E91A3c0Abf841d3E32c1587a3b62E38c6",
+      "taxVaultRegistry": "0x08477C50B5831cc22c33C8efAb8FbC97f3ec5864",
+      "forwardVaultImpl": "0xf2171bAbC2142F192eFF889D577642ad55b44091"
+    },
+    "coreImplementation": "0xEDF713d363b481cFB1824De1312c88D0bA541033",
+    "publicCoreImplementationAtFork": "0xEDF713d363b481cFB1824De1312c88D0bA541033",
+    "publicRegistryOwner": "0xCcFC8E153bd979C0373B5C818aF191b2Bfc9fA14",
+    "coreImplementationCodeHash": "0xbdd646c3b367a9e3b05eb01cc8e0d8f22dcff22ca145edc2d7876531c62976fa",
+    "reusedImplementations": {
+      "registry": "0x4539839A0DC318E6dcFb43AaaEEfc391C85f4071",
+      "feeRouter": "0xdFD0946F09c1d262A123345B82a2439797AB9459",
+      "core": "0xEDF713d363b481cFB1824De1312c88D0bA541033",
+      "createDeployer": "0x52CF037688250c9da64DdCa84895B864C7D8F694",
+      "tools": "0x616d05Bd917ca68cb90117E7C7594ee5456520b9"
+    }
+  },
+  "fork": {
+    "deployer": "0x357EedBED315D926052c84A85856aCEc1Cfd9F50",
+    "registry": "0xa940b13e467acF781b177540f61edee29ba28fEA",
+    "core": "0x6000E41A959f5d0F99f99D13e540CBE3e25e7fb8",
+    "tools": "0xc46449c315A5407927Af647a3C4B7093327549F9",
+    "feeRouter": "0x2B961f5c98AdBa1510fdc8053165042282C9c716"
+  },
+  "compiler": "0.8.24+commit.e11b9ed9.Emscripten.clang",
+  "modules": [
+    {
+      "slot": "trade",
+      "keySource": "module.trade.sealed_allocation",
+      "moduleKey": "0xf93d1948d71f11fae637782e042aa0e25d9ea7ec67396b3286c48ccd99fbcf60",
+      "contract": "SealedAllocationTradeModule",
+      "implementation": "0x1fA0bb08bA63D5f51e871CE2e3256f3280B177DA",
+      "runtimeCodeHash": "0xf81220754a2f0115007bc376004c3c39154a0cf47777e8a9f1482f0c2bd51cae"
+    },
+    {
+      "slot": "customData",
+      "keySource": "module.data.sealed_allocation",
+      "moduleKey": "0x19f3ec4a32f1a1d0ec84f78bc70516af74502cb813c0646e6071b586a5c3b01a",
+      "contract": "SealedAllocationData",
+      "implementation": "0x33606f77586f80Da21835CB4bCB5f771f070884e",
+      "runtimeCodeHash": "0x3697d6d44b931172ea5ecd84bb04f0f6c88ec77be9e90ff23fdbb51a9e519fbc"
+    },
+    {
+      "slot": "customData",
+      "keySource": "module.data.sealed_allocation_draft",
+      "moduleKey": "0xaa5b5b1ad9a27ba184d87115d75754befab82ef98723d423f5415d802db88a8a",
+      "contract": "SealedAllocationDraft",
+      "implementation": "0x9f0571eDD9881F47fEE4f26eA15f8378b8e5438D",
+      "runtimeCodeHash": "0x384e6073521b2bf66e6ccf6edf5af3f4f2a774f03b2268a118b3efe65e075417"
+    }
+  ],
+  "presets": {
+    "module": {
+      "id": "1798187866357",
+      "name": "Sealed Allocation",
+      "validator": "0xE5BF7795411EdA50749a992ef91969021a5C0be4",
+      "baseValidator": "0xD8590b6914d4D60FcCfe08A2087B9A3d3F2d6A70"
+    },
+    "draft": {
+      "id": "1798187866358",
+      "name": "Sealed Allocation (draft)",
+      "validator": "0x208f5C87F2de1da8EaBCC8eE14259A0b7C63BE48",
+      "baseValidator": "0xD8590b6914d4D60FcCfe08A2087B9A3d3F2d6A70"
+    }
+  },
+  "launches": {
+    "module": {
+      "name": "SealedAllocationData",
+      "token": "0xf581Fcc2ea04eca00C039A6318D3d19744C6175a",
+      "roundBook": "0xb572C54485beF17B4Baa50853B9d21750bb64ecD",
+      "tradeModule": "0xE62664Cc16B61cf670C0309599294769911C1c9f",
+      "vault": "0x43Cf3A9f5e64Bd604EB33598eB8BDc39460Ca5ef",
+      "presetId": "1798187866357",
+      "createBlock": 150503918,
+      "createTx": "0x18a667f65d54b1834f2fd408fd6b55c165d1f4ef2d3412716c8206a149e170f5"
+    },
+    "draft": {
+      "name": "SealedAllocationDraft",
+      "token": "0x880B15FF7177C526a620070f70F2a42520e72F0F",
+      "roundBook": "0xb4A03af385df9AbA075770aaA3500eCEb6C09D87",
+      "tradeModule": "0x50063b24524d2F25E71FeBFF95Ead1072935B6Da",
+      "vault": "0x549e7E324d41a9a65C634Ab1013a36E32d7a59c5",
+      "presetId": "1798187866358",
+      "createBlock": 150503919,
+      "createTx": "0x3c70f24927afc825124fd641ad2b07c2db560f638d161a7ff18f2da1f9955eb6"
+    }
+  },
+  "round": {
+    "commitSeconds": "600",
+    "revealSeconds": "600",
+    "exclusiveSeconds": "600",
+    "bond": "0.05",
+    "offered": "400000000",
+    "maxBid": "300000000",
+    "treasury": "0x18f8bFC455f2533Fd4F14d2A1bB65F87cEBbD648",
+    "bids": [
+      "150000000.0",
+      "80000000.0",
+      "300000000.0",
+      "225000000.0"
+    ],
+    "revealed": 3,
+    "allocations": [
+      "113207547.169811320754716981",
+      "60377358.490566037735849056",
+      "226415094.339622641509433962",
+      "0.0"
+    ],
+    "bondsReturned": [
+      "0.05",
+      "0.0125",
+      "0.0",
+      "0.0"
+    ],
+    "forfeitedToTreasury": "0.1375"
+  },
+  "migration": {
+    "soldOut": true,
+    "vaultPhase": "Migrated",
+    "buysToSellOut": 1
+  },
+  "transactions": {
+    "upsertModule module.trade.sealed_allocation": "0xf996781765db20bf7eef859976dc2859b7257cd4afdf8399454951f9ffae509e",
+    "upsertModule module.data.sealed_allocation": "0x3b8293f3cf8586e92b82614569d05a4c256a5866970ca8edd369e0a04c777a54",
+    "upsertModule module.data.sealed_allocation_draft": "0xfac82661dff2f7dd6db024ae8f542ac6a882980fb144777389c6e44187501aa5",
+    "upsertPreset Sealed Allocation": "0x4692acd89cbe4970bc9303cebc35457aed804ef137096c682058ead17af291be",
+    "upsertPreset Sealed Allocation (draft)": "0xc981f46af1326218939e9b130fe779a6e4d0f89b070dc11df6493300c2aa16b1",
+    "createToken Sealed Allocation": "0x18a667f65d54b1834f2fd408fd6b55c165d1f4ef2d3412716c8206a149e170f5",
+    "createToken Sealed Allocation (draft)": "0x3c70f24927afc825124fd641ad2b07c2db560f638d161a7ff18f2da1f9955eb6",
+    "upsertPreset Bonding V1 (baseline copy)": "0xedf38f7b14cd8e8db9ab3373d9c9f30b0f6f24fae444aae42d5f4c955dac875c",
+    "createToken Bonding V1 Baseline": "0x37d6d80682cf34720e4f48c6e9ca772ccd24e0cae65c3ae8d27e8283f07ae0b3",
+    "createToken Bonding V1 Warm-up": "0x3f130b3f5c56b207f3bac236a315fd8344d6c1514ee93a4b9ef68cac4c0c49b0",
+    "Core.buy on a throwaway token (warm-up)": "0x5df1b709d7d108b06d71614a89cd16bb2d2321964924d05fbe201bb01d7afe7e",
+    "commit SealedAllocationData": "0xc9f14dce81c00dbda41599408fe329a4af53622266b673ef54d02eac199fc1b5",
+    "commit SealedAllocationDraft": "0xe1ba844c8f1d8d24111e9cbe114489a426113074d5b23683eba83426da00a24d",
+    "reveal SealedAllocationData": "0x688835c56438c5f7fe85fd54a5d7b2ffe4993a72cdf4fe476bc4550c4aca5ed7",
+    "reveal SealedAllocationDraft": "0x664a4aa62ccf8af836a4d5cb651bd684078136ce83b4714908f9b7cba6576547",
+    "Core.buy half of an allocation": "0xc9fd10d29015af21dee6a1fc7c9c38fa0c451090fd61c23435956d6f118318b0",
+    "Core.buy the rest of the allocation": "0xd287fd3dceb0282d3bbae8a50698496957dd319a0439b3569220e539711914d7",
+    "Core.buy on Bonding V1, first buy (baseline)": "0x51332bd8aec8de0f06aba7ef8ba0ce008b9c9cce5253082913feeca966ab6c91",
+    "Core.buy on Bonding V1, second buy (baseline)": "0xa0b70be936f5fa5aac760225157e99474ab5082d87539df06bba90048a174500",
+    "Core.buy a quarter of an allocation": "0x803b8044af03456b2875bc7457e982b822959d49dce457fe4bf731305cdb63c1",
+    "Core.sell during the exclusive window": "0x6163e96fff56be4a57fa7400c06bc41ca16cb9a13671dc2d6b3684db7ac83984",
+    "Core.sell on Bonding V1 (baseline)": "0xffbcdc5daca893f611acee2eeaa19b4ea4866714819eabdf981e7a3c65c0ded4",
+    "Core.buy by a stranger after the exclusive window": "0x550b6c8135bb9e36474071d500e83f05b9e8e853396ccbd9b7d1b60f89a3a505",
+    "Core.buy on Bonding V1 by a new buyer (baseline)": "0x4179f6a25c3445d0bedb524894edb9c247c9dab44bde809db0cf201e654ead7c",
+    "settleBond": "0x3be85faca527c65d2446b300cbcd59b20ce73feb51146c69ea1a718f7841a420",
+    "sweepForfeited": "0xb3376413e074cd1457c45a7a347f00b8d57ca81e287ba00ab63e0a67f2aa4f0e",
+    "Core.buyByBudget until the sale is sold out": "0x07720da7f8be9e195d9bb3312665c8796d9a65a121b01ed59d67f50a649a2642"
+  },
+  "gas": {
+    "note": "gasUsed of single transactions in this run. evaluate and afterHook are the frames of Core's calls into the modules, and presetRead the FeeRouter's call to Registry.getPreset, from trace_transaction. firstWrites counts storage slots that held zero before, from the prestate tracer. A throwaway trade came first, so no trade compared here is the first one a new FeeRouter ever saw: that trade is firstTradeThroughANewFeeRouter. The baseline is Bonding V1 registered under a new id, so both sides make a preset's first trade. addedByTheRound is ours minus the baseline, for the three buys and the sell.",
+    "bidderCalls": {
+      "commit": 60265,
+      "reveal": 109207,
+      "settleBond": 80342
+    },
+    "buys": {
+      "exclusiveFirst": {
+        "total": 594111,
+        "evaluate": 58818,
+        "afterHook": 26456,
+        "presetReads": 1,
+        "presetRead": 30324,
+        "firstWrites": {
+          "feeRouter": 3,
+          "roundBook": 1,
+          "elsewhere": 3
+        }
+      },
+      "exclusiveLater": {
+        "total": 474411,
+        "evaluate": 58818,
+        "afterHook": 9356,
+        "presetReads": 1,
+        "presetRead": 30324,
+        "firstWrites": {
+          "feeRouter": 0,
+          "roundBook": 0,
+          "elsewhere": 0
+        }
+      },
+      "afterRound": {
+        "total": 469064,
+        "evaluate": 39635,
+        "afterHook": 6140,
+        "presetReads": 1,
+        "presetRead": 30324,
+        "firstWrites": {
+          "feeRouter": 0,
+          "roundBook": 0,
+          "elsewhere": 1
+        }
+      },
+      "stockFirst": {
+        "total": 533081,
+        "evaluate": 15706,
+        "afterHook": 0,
+        "presetReads": 1,
+        "presetRead": 34824,
+        "firstWrites": {
+          "feeRouter": 3,
+          "roundBook": 0,
+          "elsewhere": 3
+        }
+      },
+      "stockLater": {
+        "total": 430481,
+        "evaluate": 15706,
+        "afterHook": 0,
+        "presetReads": 1,
+        "presetRead": 34824,
+        "firstWrites": {
+          "feeRouter": 0,
+          "roundBook": 0,
+          "elsewhere": 0
+        }
+      },
+      "stockNewBuyer": {
+        "total": 447533,
+        "evaluate": 15706,
+        "afterHook": 0,
+        "presetReads": 1,
+        "presetRead": 34824,
+        "firstWrites": {
+          "feeRouter": 0,
+          "roundBook": 0,
+          "elsewhere": 1
+        }
+      }
+    },
+    "sells": {
+      "ours": {
+        "total": 425214,
+        "evaluate": 16108,
+        "afterHook": 14976,
+        "presetReads": 1,
+        "presetRead": 30324,
+        "firstWrites": {
+          "feeRouter": 0,
+          "roundBook": 0,
+          "elsewhere": 0
+        }
+      },
+      "stock": {
+        "total": 410835,
+        "evaluate": 15706,
+        "afterHook": 0,
+        "presetReads": 1,
+        "presetRead": 34824,
+        "firstWrites": {
+          "feeRouter": 0,
+          "roundBook": 0,
+          "elsewhere": 0
+        }
+      }
+    },
+    "addedByTheRound": {
+      "exclusiveFirst": 61030,
+      "exclusiveLater": 43930,
+      "afterRound": 21531,
+      "sell": 14379
+    },
+    "firstTradeThroughANewFeeRouter": {
+      "total": 630833,
+      "evaluate": 15706,
+      "afterHook": 0,
+      "presetReads": 1,
+      "presetRead": 34824,
+      "firstWrites": {
+        "feeRouter": 8,
+        "roundBook": 0,
+        "elsewhere": 4
+      }
+    },
+    "presetRecord": {
+      "note": "Registry.getPreset as the FeeRouter calls it inside a trade; string lengths in bytes: name, description, version.",
+      "ours": 30324,
+      "stock": 34824,
+      "stringBytes": {
+        "ours": [
+          17,
+          28,
+          5
+        ],
+        "stock": [
+          10,
+          46,
+          5
+        ]
+      },
+      "tradesTraced": 10
+    }
+  },
+  "gasUsed": {
+    "upsertModule module.trade.sealed_allocation": 510155,
+    "upsertModule module.data.sealed_allocation": 532649,
+    "upsertModule module.data.sealed_allocation_draft": 577761,
+    "upsertPreset Sealed Allocation": 471064,
+    "upsertPreset Sealed Allocation (draft)": 471112,
+    "createToken Sealed Allocation": 3775607,
+    "createToken Sealed Allocation (draft)": 3775774,
+    "upsertPreset Bonding V1 (baseline copy)": 467752,
+    "createToken Bonding V1 Baseline": 3052255,
+    "createToken Bonding V1 Warm-up": 3052267,
+    "Core.buy on a throwaway token (warm-up)": 630833,
+    "commit SealedAllocationData": 60265,
+    "commit SealedAllocationDraft": 60265,
+    "reveal SealedAllocationData": 109207,
+    "reveal SealedAllocationDraft": 109149,
+    "Core.buy half of an allocation": 594111,
+    "Core.buy the rest of the allocation": 474411,
+    "Core.buy on Bonding V1, first buy (baseline)": 533081,
+    "Core.buy on Bonding V1, second buy (baseline)": 430481,
+    "Core.buy a quarter of an allocation": 508611,
+    "Core.sell during the exclusive window": 425214,
+    "Core.sell on Bonding V1 (baseline)": 410835,
+    "Core.buy by a stranger after the exclusive window": 469064,
+    "Core.buy on Bonding V1 by a new buyer (baseline)": 447533,
+    "settleBond": 80342,
+    "sweepForfeited": 69996,
+    "Core.buyByBudget until the sale is sold out": 2877564
+  },
+  "checks": [
+    {
+      "id": "core.real",
+      "title": "the fork Core proxy points at the OpenFourCore implementation deployed on BNB Smart Chain testnet",
+      "ok": true,
+      "detail": "0xEDF713d363b481cFB1824De1312c88D0bA541033, 21624 bytes"
+    },
+    {
+      "id": "core.live",
+      "title": "the public OpenFourCore proxy on BNB Smart Chain testnet runs that same implementation, as of the fork block",
+      "ok": true,
+      "detail": "public Core 0xd6DAC7815A3B007822E0829bcDB3f193041285Db -> 0xEDF713d363b481cFB1824De1312c88D0bA541033; public Registry owned by 0xCcFC8E153bd979C0373B5C818aF191b2Bfc9fA14"
+    },
+    {
+      "id": "core.owner",
+      "title": "the fork Registry is owned by, and the fork Core signs with, the developer key",
+      "ok": true,
+      "detail": "0x357EedBED315D926052c84A85856aCEc1Cfd9F50"
+    },
+    {
+      "id": "impl.code",
+      "title": "the deployed implementations are byte-for-byte the committed artifacts (solc 0.8.24, viaIR, 200 runs)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "impl.locked",
+      "title": "init on an implementation itself is refused",
+      "ok": true,
+      "detail": "Error(SealedData: already initialized)"
+    },
+    {
+      "id": "registry.ownerOnly",
+      "title": "an address that does not own the Registry cannot register a module on it",
+      "ok": true,
+      "detail": "Error(Ownable: caller is not the owner)"
+    },
+    {
+      "id": "registry.modules",
+      "title": "Registry.upsertModule accepted the Trade module and both CustomData modules",
+      "ok": true,
+      "detail": "module.trade.sealed_allocation, module.data.sealed_allocation, module.data.sealed_allocation_draft"
+    },
+    {
+      "id": "registry.preset",
+      "title": "Registry.upsertPreset accepted the preset: Bonding V1 token, vault, curve and migrate modules, with our Trade, CustomData and validator",
+      "ok": true,
+      "detail": "preset 1798187866357"
+    },
+    {
+      "id": "validator.chain",
+      "title": "the validator is bound to its preset id and chains to the Bonding V1 validator",
+      "ok": true,
+      "detail": "0xD8590b6914d4D60FcCfe08A2087B9A3d3F2d6A70"
+    },
+    {
+      "id": "tools.schema",
+      "title": "OpenFourTools.getPresetEncodeSchemas returns the round schema, and encoding a form by it gives abi.encode(Config)",
+      "ok": true,
+      "detail": "commitSeconds, revealSeconds, exclusiveSeconds, bond, offered, maxBid, treasury"
+    },
+    {
+      "id": "validator.core",
+      "title": "Core.createToken is refused with the validator's own error for each broken relation",
+      "ok": true,
+      "detail": "OfferedOutOfRange(8000000001000000000000000000, 8000000000000000000000000000); MaxBidOutOfRange(400000001000000000000000000, 400000000000000000000000000); WindowOutOfRange(600, 600, 691200); TradeParamsNotEmpty; SaleOutOfRange(10000000000000000000000000001, 10000000000000000000000000000)"
+    },
+    {
+      "id": "validator.preset",
+      "title": "asked directly about another preset id, the validator refuses, so it cannot wave through a different module set",
+      "ok": true,
+      "detail": "WrongPreset(1798187866358, 1798187866357)"
+    },
+    {
+      "id": "create.token",
+      "title": "Core.createToken created the token and one Trade and one CustomData instance for it",
+      "ok": true,
+      "detail": "token 0xf581Fcc2ea04eca00C039A6318D3d19744C6175a, round book 0xb572C54485beF17B4Baa50853B9d21750bb64ecD, trade module 0xE62664Cc16B61cf670C0309599294769911C1c9f"
+    },
+    {
+      "id": "create.tags",
+      "title": "the instances report their tags and the Registry version",
+      "ok": true,
+      "detail": "module.data.sealed_allocation, module.trade.sealed_allocation, 0.2.0"
+    },
+    {
+      "id": "create.params",
+      "title": "the round book kept the params Core passed, and decoded them into the same Config",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "init.once",
+      "title": "a second init on the live instances is refused",
+      "ok": true,
+      "detail": "Error(SealedData: already initialized)"
+    },
+    {
+      "id": "hooks.onlyCore",
+      "title": "afterHook and onMigrate are refused for any caller but Core",
+      "ok": true,
+      "detail": "Error(SealedData: only fourCore)"
+    },
+    {
+      "id": "trade.wrongToken",
+      "title": "evaluate is refused for a context that names another token",
+      "ok": true,
+      "detail": "Error(SealedTrade: wrong token)"
+    },
+    {
+      "id": "creator.presale",
+      "title": "a creation that carries a presale buy for the creator is refused by Core: nobody trades while bids are sealed",
+      "ok": true,
+      "detail": "with the presale paid in native coin: CoreErrTradeRejected; unpaid: CoreErrInsufficientNative"
+    },
+    {
+      "id": "round.commit",
+      "title": "four bidders committed with the same bond; a different bond is refused",
+      "ok": true,
+      "detail": "0.2 test BNB held by the round book"
+    },
+    {
+      "id": "core.sealed",
+      "title": "Core.buy while bids are sealed is refused by Core; the module gives SealedRoundOpen with the time trading opens",
+      "ok": true,
+      "detail": "Core: CoreErrTradeRejected, revert data 0x57896ebc; module: SealedRoundOpen(1798189072); Tools.estimateBuy: did not revert"
+    },
+    {
+      "id": "tell.sealed.module",
+      "title": "Tell, reading the round book as of the last sealed block, recovers no bid",
+      "ok": true,
+      "detail": "4 commitments read"
+    },
+    {
+      "id": "tell.sealed.draft",
+      "title": "Tell, reading the draft as of the last sealed block, recovers every bid",
+      "ok": true,
+      "detail": "High:reversible-commitment"
+    },
+    {
+      "id": "round.reveal.guard",
+      "title": "a reveal above maxBid, or with the wrong salt, is refused",
+      "ok": true,
+      "detail": "Error(SealedData: amount out of range); Error(SealedData: bad reveal)"
+    },
+    {
+      "id": "core.revealing",
+      "title": "Core.buy during the reveal window is still refused",
+      "ok": true,
+      "detail": "Core: CoreErrTradeRejected, revert data 0x57896ebc; module: SealedRoundOpen(1798189072)"
+    },
+    {
+      "id": "round.allocation",
+      "title": "demand exceeded the offer, so each revealed bid was scaled by the same factor; the silent bidder has none",
+      "ok": true,
+      "detail": "113207547.169811320754716981 / 60377358.490566037735849056 / 226415094.339622641509433962 / 0.0"
+    },
+    {
+      "id": "core.noAllocation",
+      "title": "Core.buy by a stranger, or by the bidder who did not reveal, is refused by Core; the module gives NoAllocation",
+      "ok": true,
+      "detail": "Core: CoreErrTradeRejected, revert data 0x57896ebc; module: NoAllocation(0xb7cd12C9671FC1D85E7cD5A809b1dC28EB1144B3)"
+    },
+    {
+      "id": "core.overAllocation",
+      "title": "Core.buy for more than the allocation is refused by Core from the module's maxAmount",
+      "ok": true,
+      "detail": "CoreErrTradeMax"
+    },
+    {
+      "id": "core.buy",
+      "title": "a revealed bidder bought half of the allocation through Core; Core's afterHook recorded it in the round book, in one storage slot",
+      "ok": true,
+      "detail": "56603773.58490566037735849 tokens for 0.000183267606996829 test WBNB"
+    },
+    {
+      "id": "core.allocationUsed",
+      "title": "one wei more than what is left is refused; after buying the rest, any further buy is refused and the module gives AllocationUsed",
+      "ok": true,
+      "detail": "Core: CoreErrTradeRejected, revert data 0x57896ebc; module: AllocationUsed(0xa56575794907A2fa473709da648A4BE1D82b9F2E, 113207547169811320754716981, 113207547169811320754716981)"
+    },
+    {
+      "id": "core.sell",
+      "title": "selling through Core is never restricted, and does not give allocation back",
+      "ok": true,
+      "detail": "5660377.358490566037735849 tokens sold for 0.0 test WBNB and 0.000018294139335388 test BNB"
+    },
+    {
+      "id": "bond.early",
+      "title": "a bond cannot be settled before the exclusive window closes",
+      "ok": true,
+      "detail": "Error(SealedData: exclusive window open)"
+    },
+    {
+      "id": "core.public",
+      "title": "after the exclusive window anyone may buy through Core; the purchase no longer counts against an allocation, and the round book is not written at all",
+      "ok": true,
+      "detail": "1000000.0 tokens; storage slots of the round book changed: 0"
+    },
+    {
+      "id": "bond.settle",
+      "title": "bonds: bought in full, all returned; bought a quarter, a quarter returned; revealed but bought nothing, or never revealed, forfeited",
+      "ok": true,
+      "detail": "0.05 back / 0.0125 back / 0.0 back / 0.0 back"
+    },
+    {
+      "id": "bond.treasury",
+      "title": "forfeited bonds reach the treasury, a bond settles once, and the round book is left empty",
+      "ok": true,
+      "detail": "0.1375 test BNB to the treasury"
+    },
+    {
+      "id": "gas.trade",
+      "title": "what the sealed round adds to a trade through Core, against the same trade on a Bonding V1 preset in the same state: under 100,000 gas for a buy while the window is exclusive, under 50,000 once the round is over, and under 20,000 for a sell",
+      "ok": true,
+      "detail": "a bidder's first buy +61030 (evaluate 58818, afterHook 26456); the next +43930 (evaluate 58818, afterHook 9356); a new buyer after the round +21531 (evaluate 39635, afterHook 6140); a sell +14379 (evaluate 16108, afterHook 14976); the stock module's evaluate 15706 for a buy and 15706 for a sell; slots written for the first time outside the round book (FeeRouter+elsewhere), ours and the baseline: 3+3 and 3+3, then 0+0 and 0+0, then 0+1 and 0+1; the sell 0+0 and 0+0; the first trade through the new FeeRouter 8+4"
+    },
+    {
+      "id": "gas.presetRead",
+      "title": "every trade reads the whole preset record once, strings included; this preset keeps each string in one storage slot and costs less to read than Bonding V1",
+      "ok": true,
+      "detail": "Registry.getPreset inside a trade: 30324 gas for this preset (name, description, version: 17, 28, 5 bytes), 34824 for Bonding V1 (10, 46, 5 bytes); read once in each of 10 trades"
+    },
+    {
+      "id": "tell.final.module",
+      "title": "Tell, reading the round book at the end: no finding, verdict Pass",
+      "ok": true,
+      "detail": "keccak256(abi.encode(amount, salt, msg.sender, address(this), block.chainid))"
+    },
+    {
+      "id": "tell.final.draft",
+      "title": "Tell, reading the draft at the end: the commitment ignores the salt, verdict Fail",
+      "ok": true,
+      "detail": "High:reversible-commitment"
+    },
+    {
+      "id": "core.migrate",
+      "title": "the round does not strand the launch: in the public window the rest of the sale was bought out and Core migrated the token",
+      "ok": true,
+      "detail": "7876358490.566037735849056604 tokens bought in 1 buy(s); vault phase Migrated"
+    },
+    {
+      "id": "hooks.onMigrate",
+      "title": "Core called onMigrate on the round book",
+      "ok": true,
+      "detail": "migratedAt 1798189688"
+    }
+  ],
+  "tell": {
+    "module": {
+      "sealed": {
+        "verdict": "Pass so far",
+        "phase": "sealed",
+        "scheme": null,
+        "findings": [],
+        "recovered": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "final": {
+        "verdict": "Pass",
+        "phase": "revealing or settled",
+        "scheme": "keccak256(abi.encode(amount, salt, msg.sender, address(this), block.chainid))",
+        "findings": [],
+        "recovered": [
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    },
+    "draft": {
+      "sealed": {
+        "verdict": "Fail",
+        "phase": "sealed",
+        "scheme": null,
+        "findings": [
+          "High:reversible-commitment"
+        ],
+        "recovered": [
+          "150000000000000000000000000",
+          "80000000000000000000000000",
+          "300000000000000000000000000",
+          "225000000000000000000000000"
+        ]
+      },
+      "final": {
+        "verdict": "Fail",
+        "phase": "revealing or settled",
+        "scheme": "keccak256(abi.encode(amount, msg.sender))",
+        "findings": [
+          "High:reversible-commitment"
+        ],
+        "recovered": [
+          "150000000000000000000000000",
+          "80000000000000000000000000",
+          "300000000000000000000000000",
+          "225000000000000000000000000"
+        ]
+      }
+    }
+  },
+  "result": "all 41 checks passed"
+}

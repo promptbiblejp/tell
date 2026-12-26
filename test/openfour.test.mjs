@@ -120,7 +120,7 @@ test('OpenFour rule 4: the schema lists Config in order, and the params round-tr
   const kept = await rpc.call('eth_call', [{ to: round.book, data: sig(0, 'getInitParams()') }, 'latest']);
   assert.equal('0x' + kept.slice(2 + 128), toHex(round.params), 'getInitParams returns what init was given');
   assert.equal(await rpc.call('eth_call', [{ to: round.book, data: sig(0, 'config()') }, 'latest']), toHex(round.params), 'and Config decodes to the same seven words');
-  const created = await timeOf(rpc);
+  const created = round.createdAt;
   assert.equal(await read(rpc, round.book, 'commitEnd()'), BigInt(created + 700));
   assert.equal(await read(rpc, round.book, 'revealEnd()'), BigInt(created + 700 + 800));
   assert.equal(await read(rpc, round.book, 'publicAt()'), BigInt(created + 700 + 800 + 900));

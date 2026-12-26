@@ -1,0 +1,112 @@
+{
+ "contractName": "RefusingValidator",
+ "sourceName": "contracts/openfour/helpers/TestStandIns.sol",
+ "abi": [
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "presetId",
+     "type": "uint256"
+    }
+   ],
+   "name": "BaseRefused",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "presetId",
+     "type": "uint256"
+    },
+    {
+     "components": [
+      {
+       "internalType": "string",
+       "name": "name",
+       "type": "string"
+      },
+      {
+       "internalType": "string",
+       "name": "symbol",
+       "type": "string"
+      },
+      {
+       "internalType": "string",
+       "name": "tokenUri",
+       "type": "string"
+      },
+      {
+       "internalType": "uint256",
+       "name": "maxSupply",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "saleAmount",
+       "type": "uint256"
+      },
+      {
+       "internalType": "uint256",
+       "name": "raiseAmount",
+       "type": "uint256"
+      },
+      {
+       "internalType": "address",
+       "name": "quoteAsset",
+       "type": "address"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "tokenSalt",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes",
+       "name": "tokenParams",
+       "type": "bytes"
+      },
+      {
+       "internalType": "bytes",
+       "name": "vaultParams",
+       "type": "bytes"
+      },
+      {
+       "internalType": "bytes",
+       "name": "curveParams",
+       "type": "bytes"
+      },
+      {
+       "internalType": "bytes",
+       "name": "tradeParams",
+       "type": "bytes"
+      },
+      {
+       "internalType": "bytes",
+       "name": "migrateParams",
+       "type": "bytes"
+      },
+      {
+       "internalType": "bytes",
+       "name": "customDataParams",
+       "type": "bytes"
+      }
+     ],
+     "internalType": "struct OpenFourTypes.TokenInitParams",
+     "name": "",
+     "type": "tuple"
+    }
+   ],
+   "name": "validate",
+   "outputs": [],
+   "stateMutability": "pure",
+   "type": "function"
+  }
+ ],
+ "bytecode": "0x608080604052346100155760ae908161001b8239f35b600080fdfe6080806040526004361015601257600080fd5b600090813560e01c63a676860514602857600080fd5b34606c576003196040368201126074576024359067ffffffffffffffff82116070576101c09136030112606c57630a56539d60e11b81526004803590820152602490fd5b5080fd5b8380fd5b8280fdfea264697066735822122092d5b72c8af7025c0294d2f92478ad6788ff436f0f52221c1019aacd13099bc164736f6c63430008180033",
+ "deployedBytecode": "0x6080806040526004361015601257600080fd5b600090813560e01c63a676860514602857600080fd5b34606c576003196040368201126074576024359067ffffffffffffffff82116070576101c09136030112606c57630a56539d60e11b81526004803590820152602490fd5b5080fd5b8380fd5b8280fdfea264697066735822122092d5b72c8af7025c0294d2f92478ad6788ff436f0f52221c1019aacd13099bc164736f6c63430008180033",
+ "methodIdentifiers": {
+  "validate(uint256,(string,string,string,uint256,uint256,uint256,address,bytes32,bytes,bytes,bytes,bytes,bytes,bytes))": "a6768605"
+ }
+}

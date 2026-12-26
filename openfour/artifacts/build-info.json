@@ -1,0 +1,71 @@
+{
+ "compiler": "0.8.24+commit.e11b9ed9.Emscripten.clang",
+ "settings": {
+  "optimizer": {
+   "enabled": true,
+   "runs": 200
+  },
+  "viaIR": true,
+  "evmVersion": "paris"
+ },
+ "sources": {
+  "contracts/openfour/SealedAllocationData.sol": "0x1876dca9ffaf1506f3f5af0220e8575396c18c9998f14568e9317de7d9c5083e",
+  "contracts/openfour/SealedAllocationPresetValidator.sol": "0x418950be82c916b66ca49c4fcac3ea1aa77cfffe2eccf7d137cf385a84ca02e3",
+  "contracts/openfour/SealedAllocationTradeModule.sol": "0xa2c06b65dd86d8369048be238703e39f927e5a76d027f985f82db09e3300bc01",
+  "contracts/openfour/helpers/MockFourCore.sol": "0xf08ff8fde091a7fd12fb299e2d67d2147b402b064ad1ef839d11e2f0de5b4b1c",
+  "contracts/openfour/helpers/TestStandIns.sol": "0x3d73adafe602c62a1bb536ead7c343992915da16493d6d9a52b7070a7cedb5b2",
+  "contracts/openfour/interfaces/IOpenFourCustomDataModule.sol": "0x6bb503c5d4e2a24c12976f59dea181e6943d1ac77d8514e5372f85abdacf30df",
+  "contracts/openfour/interfaces/IOpenFourModuleSchema.sol": "0x9d935ae6d822039216c824996ce6899afcc64849cccf699a24d64fecc4fd3eeb",
+  "contracts/openfour/interfaces/IOpenFourPresetValidator.sol": "0x4a887678e7550a39d3078e54728ae9ee565bfd8bf1b27648139f160b743265ee",
+  "contracts/openfour/interfaces/IOpenFourTradeModule.sol": "0xdfc0d19d8e34686ed64cf352d426a6e507c43178721d02f990c0e65ee2f61c62",
+  "contracts/openfour/interfaces/ITagDescriptor.sol": "0x35fc4c05d34d01fb8af40c2ae390143867c777a698beb97ad16acc2963b2ba52",
+  "contracts/openfour/libraries/OpenFourTypes.sol": "0xb21c1d2853ec2a1641a7c69b752bc2bf724473b2918029b881f2713d40a86448"
+ },
+ "contracts": [
+  {
+   "contractName": "SealedAllocationData",
+   "sourceName": "contracts/openfour/SealedAllocationData.sol",
+   "runtimeBytes": 9477
+  },
+  {
+   "contractName": "SealedAllocationDraft",
+   "sourceName": "contracts/openfour/SealedAllocationData.sol",
+   "runtimeBytes": 9463
+  },
+  {
+   "contractName": "SealedAllocationPresetValidator",
+   "sourceName": "contracts/openfour/SealedAllocationPresetValidator.sol",
+   "runtimeBytes": 2148
+  },
+  {
+   "contractName": "SealedAllocationTradeModule",
+   "sourceName": "contracts/openfour/SealedAllocationTradeModule.sol",
+   "runtimeBytes": 4203
+  },
+  {
+   "contractName": "MockFourCore",
+   "sourceName": "contracts/openfour/helpers/MockFourCore.sol",
+   "runtimeBytes": 748
+  },
+  {
+   "contractName": "RefusingValidator",
+   "sourceName": "contracts/openfour/helpers/TestStandIns.sol",
+   "runtimeBytes": 174
+  },
+  {
+   "contractName": "RejectsCoin",
+   "sourceName": "contracts/openfour/helpers/TestStandIns.sol",
+   "runtimeBytes": 414
+  },
+  {
+   "contractName": "StubToken",
+   "sourceName": "contracts/openfour/helpers/TestStandIns.sol",
+   "runtimeBytes": 130
+  },
+  {
+   "contractName": "OpenFourTypes",
+   "sourceName": "contracts/openfour/libraries/OpenFourTypes.sol",
+   "runtimeBytes": 58
+  }
+ ]
+}

@@ -43,7 +43,7 @@ submitting it, and the reviewer who has to decide whether "sealed" is true.
 | Plaintext beside the commitment | Looks for a bid-sized argument in the commit call, and for the same value in the contract's storage | Medium; High once reveals prove it bounds the bid |
 | Binding to the bidder | Learns the hash layout from the reveals and checks whether `msg.sender` is in it; looks for the same commitment from two addresses | Medium; High when a copied bid was accepted |
 | Cost of silence | Finds bidders who committed, never revealed and settled, and measures what they got back | Medium when the whole deposit returns |
-| Salt size | Measures the largest salt revealed | High if it can be enumerated; Medium under 80 bits |
+| Salt size | Measures the largest salt revealed, and the secret of each bid on its own | High if it can be enumerated; Medium under 80 bits; Medium when some bids were sealed with a zero or tiny secret |
 
 Every report also lists what a commit-reveal launch shows however well it is built (who bid, how
 many, when, and whether the address has a history), and which checks could not be made at the
@@ -73,7 +73,7 @@ build. Run the build first: the tests read its output.
 
 ```
 npm run build     # compile the fixtures
-npm test          # 58 tests: a local chain, and the committed records (about 2 minutes)
+npm test          # 73 tests: a local chain, and the committed records (about 3 minutes)
 npm run record    # re-record the fixtures, re-audit the kept OpenFour run, write reports/
 npm run web       # rebuild web/tell.js and web/recordings.js
 ```
@@ -365,9 +365,65 @@ sends no transaction. The web page talks only to the RPC endpoint the user types
 
 What it leaves open is listed under "What the mechanism does not do".
 
+## Measured on deployed contracts
+
+Fixtures written next to the auditor prove little, so Tell was run, read-only, against sealed-bid
+contracts that other people deployed and used: three on Ethereum mainnet, found by searching
+verified sources for commit-reveal auctions with real bids, and four sealed launches on BNB Smart
+Chain testnet. For each one the report was compared with the contract's published source.
+
+The first run was poor. On the four testnet launches Tell matched **0 of 12** reveals, because
+their commitments begin with a version string, the chain id and the contract address, a layout
+the fixtures never used. On one of them it then reported a bidder who had revealed as a silent
+bidder who was refunded: a false finding. On mainnet it could not finish at all, because free
+endpoints allow 10 to 100 blocks per `eth_getLogs` call and rate-limit hard.
+
+After the fixes below, on the same seven contracts:
+
+| Contract | Network | Bids | Opened bids matched | Hash layout Tell learned | Equals the source | Findings, checked against the source |
+| --- | --- | --- | --- | --- | --- | --- |
+| `KingOfEthBlindAuctions` `0x1e19…5106` | Ethereum | 20 | 18 of 18 (13 by a reveal of their own, 5 that reuse an opened commitment) | `abi.encodePacked(amount, flag, salt)` | yes | High: every opened bid equals the deposit sent with it (the source lets a bidder send more; nobody did). Medium: 11 bids were sealed with a zero secret, 10 of them under one commitment. Medium: the sender is not in the hash. All three hold. |
+| `TwoPhaseAuction` `0x9078…18a5` | Ethereum | 7, and 2 calls whose hash was mis-encoded and can never be opened | 5 of 5 | `abi.encode(amount, salt)` | yes | Medium: deposits differ and bound the bid. Medium: the sender is not in the hash. Both hold. |
+| `AuctionMaster` `0xc0d9…8254` | Ethereum | 3 | 3 of 3 | `abi.encode(arg, msg.sender, amount, salt)` | yes | High: every opened bid equals the deposit sent with it. Holds. |
+| Four sealed launches by other teams | BNB testnet | 14 | 12 of 12 | a version string or none, then `block.chainid, address(this)`, then the arguments with `msg.sender` among them | yes, all four | None, and the sources give no reason for one. |
+
+That is **38 of 38** opened bids matched to their commitment, **7 of 7** layouts equal to the
+source, 6 findings that the sources confirm, and no finding the sources contradict. Two bids on
+the first contract were never opened, and Tell shows them as sealed.
+
+What it took, each now a test in `test/layouts.test.mjs` or `test/rpc.test.mjs`:
+
+- **Constants in the hash.** Tell reads string and 32-byte constants out of the contract's code
+  (and out of the implementation behind an EIP-1967 or EIP-1167 proxy, and the first storage
+  slots) and tries them at the front of the preimage. The optimizer stores `"sealed-v2"` as a
+  nine-byte number and a shift, so the string appears nowhere in the bytecode; Tell rebuilds it.
+- **Longer and mixed layouts.** Up to eight arguments in their own order, the sender anywhere
+  among them, chain id and contract before or after, and arguments the hash ignores.
+- **Several bids opened in one call.** `reveal(uint256[], bool[], bytes32[])`, the shape of the
+  BlindAuction in the Solidity documentation, with the bool packed into one byte. Calldata that
+  stops short is read as the EVM reads it, with zeros; that is how the zero secrets showed.
+- **One address, several bids.** A reveal is matched to the commitment it opens, not to the
+  address, and the report counts addresses and bids separately.
+- **Labels are not bids.** A round number sent beside the commitment and again beside the
+  reveal is no longer taken for a plaintext bid, or for the amount.
+- **No guessing about silence.** If later calls look like reveals but no hash of them matches,
+  the report says the reveals could not be read. It no longer calls those bidders silent.
+- **Nothing dropped quietly.** A transaction the endpoint answers `null` for is asked again; if
+  it never comes, the report says how many are missing and the verdict is not a clean pass. The
+  same contract had given 3 reveals on one run and 5 on the next before this.
+- **Free endpoints.** Log ranges narrow down to 10 blocks, rate limits and gateway errors are
+  retried with a growing pause, and `--progress` shows what is being read.
+
+What these runs do not show: the cost of silence was not checkable on any of the seven, because
+no silent bidder had settled. On `AuctionMaster`, four bids placed through its proxy contract
+were counted and skipped, so the constant salt that path uses was not reported. A sister
+contract with a 27,000-block history did not fit in 300 log requests on a free endpoint, and a
+launch that signs its bids with EIP-712 was not tried. The old ENS registrar has more
+transactions than one launch produces and is refused as such.
+
 ## Tests
 
-`npm test` runs 58 tests in about two minutes. It needs `anvil` and the output of
+`npm test` runs 73 tests in about three minutes. It needs `anvil` and the output of
 `npm run build`; it needs no network.
 
 - **The auditor, 11 tests** (`test/audit.test.mjs`). All seven fixtures are played on a fresh
@@ -380,6 +436,16 @@ What it leaves open is listed under "What the mechanism does not do".
   that are not round numbers, a token deposit with packed encoding and other names and argument
   orders, and a contract that emits no events. The first version of Tell failed two of the
   three. Those failures, and a false alarm on a live token contract, are fixed and now covered.
+- **Layouts from deployed launches, 9 tests** (`test/layouts.test.mjs`). The shapes Tell got
+  wrong on contracts other people deployed (see "Measured on deployed contracts"), rebuilt on a
+  local chain: a commitment that starts with a version string, the chain id and the contract;
+  two bids from one address; reveals that cannot be read, which must never be reported as
+  silent bidders who were refunded; a string the optimizer stores as a shifted number; several
+  bids opened in one call with a packed bool, some with a zero secret; calldata that stops
+  short; a round number larger than the bid; and an endpoint that answers `null`.
+- **The RPC client, 6 tests** (`test/rpc.test.mjs`). Rate limits and gateway errors are retried
+  with a growing pause, a refusal is not retried, the number of parallel requests halves under
+  pressure and recovers, and a `retry-after` header is honoured up to 30 seconds.
 - **The preset, 26 tests** (`test/openfour.test.mjs`). The six tests OpenFour asks of a new
   module: `init` runs once, only Core writes through the hooks, a context for another token is
   refused, the schema round-trips, Core's path allows and rejects, and the validator passes in
@@ -424,11 +490,14 @@ if the sources, the artifacts and that record stop agreeing.
   no real salt is reported as High whether or not the grid hit.
 - **Past state.** Balance and storage history need an archive RPC. Without one, those checks are
   listed as not made.
-- **Public networks.** Every finding so far comes from a local chain or a local fork of BNB
-  Smart Chain testnet. On the public testnet itself Tell has only been run read-only against a
-  contract that is not a launch (wrapped BNB), which it correctly reports as not applicable.
-  Some public endpoints refuse `eth_getLogs` or keep no history; Tell narrows the range and
-  says what it could not read.
+- **Public networks.** Tell has been run read-only against seven deployed contracts on Ethereum
+  mainnet and BNB Smart Chain testnet; the results and what they leave out are under "Measured
+  on deployed contracts". The findings on the Sealed Allocation draft come from a local chain
+  and a local fork. Some public endpoints refuse `eth_getLogs`, cap it at a few blocks or keep
+  no history; Tell narrows the range, retries, and says what it could not read.
+- **Layouts it does not rebuild.** A hash that mixes in a value kept deep in storage, an
+  EIP-712 signature in place of a hash, or more than eight arguments. The report then says
+  that the reveals could not be read.
 - **Not a security audit.** A pass says nothing about custody, accounting or access control.
 
 ## Misuse

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Usage: node cli.mjs <launch address> --rpc <url> [--at <block>] [--from <block>] [--json]
+// Usage: node cli.mjs <launch address> --rpc <url> [--at <block>] [--from <block>] [--json] [--progress]
 // Reads only. Sends nothing.
 
 import { audit } from './core/audit.mjs';
@@ -15,13 +15,15 @@ const address = args.find((a) => /^0x[0-9a-fA-F]{40}$/.test(a));
 const url = flag('rpc') ?? process.env.TELL_RPC;
 
 if (!address || !url) {
-  console.error('Usage: node cli.mjs <launch address> --rpc <url> [--at <block>] [--from <block>] [--json]');
+  console.error('Usage: node cli.mjs <launch address> --rpc <url> [--at <block>] [--from <block>] [--json] [--progress]');
   process.exit(2);
 }
 
 const num = (v) => (v === undefined ? undefined : Number(v));
 try {
-  const report = await audit(new HttpRpc(url), address, { at: num(flag('at')), from: num(flag('from')) });
+  // --progress writes one line per step to stderr, so the report on stdout stays clean.
+  const onStatus = args.includes('--progress') ? (line) => console.error(line) : undefined;
+  const report = await audit(new HttpRpc(url, { retries: 7 }), address, { at: num(flag('at')), from: num(flag('from')), onStatus });
   console.log(args.includes('--json') ? JSON.stringify(report, null, 2) : toMarkdown(report));
   process.exit(report.verdict.pass ? 0 : 1);
 } catch (err) {

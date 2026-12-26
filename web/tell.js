@@ -194,7 +194,7 @@ function selector(signature) {
 // Public endpoints answer 429, 502, 503 or 504 now and then, or say "rate limit" in a JSON-RPC
 // error. With `retries` set, such an answer is asked again after a pause; any other error is
 // final at once. The default is no retry, which is what a local node wants.
-const BUSY_STATUS = new Set([429, 500, 502, 503, 504]);
+const BUSY_STATUS = new Set([408, 429, 500, 502, 503, 504]);
 const MAX_PAUSE_MS = 30000;
 const CALM_RUN = 25;
 const BUSY_WORDS = /rate.?limit|too many requests|timeout|timed out|temporar|try again|busy|overload/i;
@@ -395,10 +395,12 @@ async function inBatches(items, fn, tick) {
   return out;
 }
 
-async function loadCalls(rpc, address, fromBlock, head, notes, tell = () => {}) {
+async function loadCalls(rpc, address, fromBlock, head, notes, tell = () => {}, limits = {}) {
   const SCAN = 2000; // read whole blocks when the range is this short
-  const MAX_REQUESTS = 300;
-  const MAX_CALLS = 2000;
+  const MAX_REQUESTS = limits.maxRequests ?? 300;
+  const MAX_CALLS = limits.maxCalls ?? 2000;
+  // Some protocols emit every event from one shared contract, so the launch itself logs nothing.
+  const sources = [address, ...(limits.logsFrom ?? []).map((a) => a.toLowerCase())];
   const MIN_LOG_RANGE = 10;
   let start = fromBlock;
   const hashes = [];
@@ -407,6 +409,8 @@ async function loadCalls(rpc, address, fromBlock, head, notes, tell = () => {}) 
   let logsWork = true;
   let size = Math.min(span, 50000);
   let requests = 0;
+  let good = null; // the widest range the endpoint has accepted
+  let ceiling = Infinity; // the narrowest it has refused
   // Providers cap eth_getLogs ranges differently, so start wide and halve on refusal. Walk
   // back from the head, so that if the request budget runs out it is the oldest part that
   // is left unread.
@@ -424,17 +428,27 @@ async function loadCalls(rpc, address, fromBlock, head, notes, tell = () => {}) 
     }
     try {
       tell(`Reading logs… blocks ${lo.toLocaleString('en-US')}–${hi.toLocaleString('en-US')} (request ${requests} of at most ${MAX_REQUESTS})`);
-      const logs = await rpc.call('eth_getLogs', [{ address, fromBlock: hex(lo), toBlock: hex(hi) }]);
+      const logs = await rpc.call('eth_getLogs', [{ address: sources.length > 1 ? sources : address, fromBlock: hex(lo), toBlock: hex(hi) }]);
       batches.unshift(logs);
       for (const log of logs) early.add(log.transactionHash);
       // Stop as soon as it is clear this is not one launch, rather than reading on for minutes.
       if (early.size > MAX_CALLS) throw tooMany(MAX_CALLS, lo);
       hi = lo - 1;
+      // Narrowing by four may have gone further than the endpoint asks. Widen again, up to
+      // the size it last refused, so that a long history costs as few requests as it can.
+      good = size;
+      if (size * 2 < ceiling) size *= 2;
     } catch (err) {
       if (err.fatal) throw err;
+      ceiling = size;
       // Free endpoints allow as little as 10 blocks a request, so narrow down to that.
       if (size > MIN_LOG_RANGE) {
-        size = Math.max(MIN_LOG_RANGE, Math.floor(size / 4));
+        // Back to the last size that worked. If that very size is now refused, forget it.
+        if (good !== null && good < size) size = good;
+        else {
+          good = null;
+          size = Math.max(MIN_LOG_RANGE, Math.floor(size / 4));
+        }
         continue;
       }
       logsWork = false;
@@ -471,6 +485,40 @@ async function loadCalls(rpc, address, fromBlock, head, notes, tell = () => {}) 
         hashes.push(h);
       }
     }
+  } else if (logsWork) {
+    // Too long to read every block. A bidder's calls tend to sit close together, so read the
+    // blocks around each logged call as well: a commit or a reveal that emits no log on this
+    // address is often a few blocks from a call that does.
+    const BEFORE = 64;
+    const AFTER = 8;
+    const NEAR = 400; // blocks; whole blocks of a busy chain are large
+    const wanted = new Set();
+    for (const logs of batches) {
+      for (const log of logs) {
+        const at = Number(log.blockNumber);
+        for (let n = Math.max(start, at - BEFORE); n <= Math.min(head, at + AFTER); n++) wanted.add(n);
+      }
+    }
+    if (wanted.size && wanted.size <= NEAR) {
+      const numbers = [...wanted].sort((a, b) => a - b);
+      const blocks = await inBatches(
+        numbers,
+        (n) => rpc.call('eth_getBlockByNumber', [hex(n), true]),
+        (done, all) => tell(`Reading blocks near logged calls… ${done.toLocaleString('en-US')} of ${all.toLocaleString('en-US')}`),
+      );
+      let extra = 0;
+      for (const b of blocks) {
+        for (const tx of b?.transactions ?? []) {
+          if (!tx.to || tx.to.toLowerCase() !== address || seen.has(tx.hash)) continue;
+          seen.add(tx.hash);
+          hashes.push(tx.hash);
+          extra++;
+        }
+      }
+      notes.push(`The range is longer than ${SCAN} blocks. Calls that emit a log were read, and the ${numbers.length.toLocaleString('en-US')} blocks around them, which held ${extra} more call(s) that emit none. A call far from any log would be missed.`);
+    } else {
+      notes.push(`The range is longer than ${SCAN} blocks, so only calls that emit a log were read.`);
+    }
   } else {
     notes.push(`The range is longer than ${SCAN} blocks, so only calls that emit a log were read.`);
   }
@@ -502,7 +550,11 @@ async function loadCalls(rpc, address, fromBlock, head, notes, tell = () => {}) 
       unread++;
       continue;
     }
-    if (rc.status !== '0x1') continue;
+    // Receipts from before the Byzantium fork (October 2017 on Ethereum) carry no status, and
+    // some endpoints return them that way. A call that failed then used all of its gas and
+    // left no log.
+    const failed = rc.status === undefined || rc.status === null ? rc.logs.length === 0 && BigInt(rc.gasUsed) >= BigInt(tx.gas) : rc.status !== '0x1';
+    if (failed) continue;
     if (!tx.to || tx.to.toLowerCase() !== address) {
       indirect++;
       continue;
@@ -607,6 +659,254 @@ function unbatch(call) {
   return arrays[0].map((_, j) => ({ ...call, words: [...fixed, ...arrays.map((a) => a[j])], batchIndex: j, batchSize: arrays[0].length }));
 }
 
+// A reveal may name the commitment it opens and come from someone else: an operator posts
+// revealBids(id, batch, Reveal[] {commitment, price, maturity, salt}), and the commitment is an
+// EIP-712 digest, keccak256("\x19\x01", domainSeparator, keccak256(abi.encode(TYPEHASH, …))).
+// What the hash takes is searched among what is public: the words of the element, the plain
+// arguments of the reveal and of the commit call, the bidder, the chain and the contract.
+const utf8 = new TextEncoder();
+const DOMAIN_TYPE = keccak256(utf8.encode('EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)'));
+const PREFIX_1901 = new Uint8Array([0x19, 0x01]);
+const MAX_TYPEHASHES = 64;
+
+async function domainsOf(rpc, address) {
+  const out = [];
+  const ask = async (signature) => {
+    try {
+      return await rpc.call('eth_call', [{ to: address, data: selector(signature) }, 'latest']);
+    } catch {
+      return null;
+    }
+  };
+  const full = await ask('eip712Domain()'); // EIP-5267
+  if (typeof full === 'string' && full.length >= 2 + 64 * 7) {
+    try {
+      const bytes = fromHex(full);
+      const at = (i) => bytes.slice(i * 32, i * 32 + 32);
+      const text = (i) => {
+        const offset = Number(BigInt(toHex(at(i))));
+        const length = Number(BigInt(toHex(bytes.slice(offset, offset + 32))));
+        return bytes.slice(offset + 32, offset + 32 + length);
+      };
+      if (bytes[0] === 0x0f) {
+        const name = text(1);
+        const version = text(2);
+        out.push({ bytes: keccak256(concat([DOMAIN_TYPE, keccak256(name), keccak256(version), at(3), at(4)])), label: `"${String.fromCharCode(...name)}" version "${String.fromCharCode(...version)}"` });
+      }
+    } catch {
+      // Not the shape EIP-5267 describes.
+    }
+  }
+  for (const signature of ['DOMAIN_SEPARATOR()', 'domainSeparator()']) {
+    const got = await ask(signature);
+    if (typeof got === 'string' && got.length === 66 && BigInt(got) !== 0n && !out.some((d) => toHex(d.bytes) === got.toLowerCase())) out.push({ bytes: fromHex(got), label: null });
+  }
+  return out;
+}
+
+// The openings a call holds, each with a word that is a known commitment: the elements of an
+// array of structs, or the call itself when it has no array.
+function recordsOf(call, pool) {
+  const n = call.words.length;
+  const w = call.words.map((x) => BigInt(x));
+  const isOffset = (i) => w[i] % 32n === 0n && w[i] / 32n > BigInt(i) && w[i] / 32n < BigInt(n);
+  const first = w.findIndex((_, i) => isOffset(i));
+  if (first < 0) {
+    if (n < 2 || n > 6) return null;
+    return [{ words: call.words, fixed: [], index: 0, size: 1 }];
+  }
+  const head = Number(w[first] / 32n);
+  if (w[head] < 1n || w[head] > BigInt(MAX_BATCH)) return null;
+  const count = Number(w[head]);
+  let end = n; // another dynamic argument, such as signatures, may follow the array
+  for (let i = 0; i < head; i++) if (i !== first && isOffset(i) && Number(w[i] / 32n) > head) end = Math.min(end, Number(w[i] / 32n));
+  const size = (end - head - 1) / count;
+  if (!Number.isInteger(size) || size < 2 || size > 6) return null;
+  const fixed = [];
+  for (let i = 0; i < head; i++) if (!isOffset(i)) fixed.push({ label: `arg${i}`, value: call.words[i] });
+  const records = [];
+  for (let j = 0; j < count; j++) {
+    const words = call.words.slice(head + 1 + j * size, head + 1 + (j + 1) * size);
+    if (words.some((x) => pool.has(x))) records.push({ words, fixed, index: j, size: count });
+  }
+  return records.length ? records : null;
+}
+
+function sameBytes(a, b) {
+  for (let i = 0; i < 32; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function matchRevealTyped(call, pool, address, chainId, constants, state) {
+  const records = recordsOf(call, pool);
+  if (!records) return null;
+  const out = [];
+  for (const rec of records) {
+    const commitment = rec.words.find((x) => pool.has(x));
+    const entry = pool.get(commitment)[0];
+    if (entry.call.sel === call.sel) continue; // the same commitment submitted again, not an opening
+    const secrets = rec.words.filter((x) => x !== commitment);
+    if (!secrets.length || secrets.length > 5) continue;
+    // Public values, by name.
+    const named = new Map();
+    for (const f of rec.fixed) named.set(f.label, f.value);
+    const cw = entry.call.words;
+    const cv = cw.map((x) => BigInt(x));
+    let stop = cw.findIndex((_, i) => cv[i] % 32n === 0n && cv[i] / 32n > BigInt(i) && cv[i] / 32n < BigInt(cw.length));
+    if (stop < 0) stop = cw.length;
+    for (let i = 0; i < Math.min(stop, 6); i++) if (cw[i] !== commitment) named.set(`commit.arg${i}`, cw[i]);
+    named.set('bidder', toHex(word(entry.from)));
+    named.set('block.chainid', toHex(word(chainId)));
+    named.set('address(this)', toHex(word(address)));
+
+    const target = fromHex(commitment);
+    const build = (recipe) => {
+      const parts = recipe.type ? [recipe.type] : [];
+      for (const p of recipe.seq) {
+        const v = p.t === 's' ? secrets[p.i] : named.get(p.label);
+        if (v === undefined) return false;
+        parts.push(fromHex(v));
+      }
+      let digest = keccak256(concat(parts));
+      if (recipe.domain) digest = keccak256(concat([PREFIX_1901, recipe.domain.bytes, digest]));
+      return sameBytes(digest, target);
+    };
+    let recipe = state.known && state.known.secrets === secrets.length && build(state.known) ? state.known : null;
+    if (!recipe && state.tries > 0) {
+      state.tries--;
+      const taken = new Set(secrets);
+      const ctx = [];
+      for (const [label, value] of named) {
+        if (taken.has(value)) continue;
+        taken.add(value);
+        ctx.push({ t: 'c', label, bytes: fromHex(value) });
+      }
+      const sec = secrets.map((v, i) => ({ t: 's', i, bytes: fromHex(v) }));
+      const types = [null, ...constants.words.slice(0, MAX_TYPEHASHES)];
+      const test = (seq) => {
+        const body = seq.map((p) => p.bytes);
+        for (const type of types) {
+          if ((state.budget.left -= 1 + state.domains.length) <= 0) return null;
+          const digest = keccak256(concat(type ? [type, ...body] : body));
+          // The caller permutes this array in place, so keep the order that matched.
+          if (sameBytes(digest, target)) return { type, seq: [...seq], domain: null };
+          for (const domain of state.domains) if (sameBytes(keccak256(concat([PREFIX_1901, domain.bytes, digest])), target)) return { type, seq: [...seq], domain };
+        }
+        return null;
+      };
+      const permute = (items, k) => {
+        if (k === items.length) return test(items);
+        for (let i = k; i < items.length; i++) {
+          [items[k], items[i]] = [items[i], items[k]];
+          const got = permute(items, k + 1);
+          [items[k], items[i]] = [items[i], items[k]];
+          if (got || state.budget.left <= 0) return got;
+        }
+        return null;
+      };
+      const choose = (from, j, start, picked) => {
+        if (picked.length === j) return permute([...sec, ...picked], 0);
+        for (let i = start; i < from.length; i++) {
+          const got = choose(from, j, i + 1, [...picked, from[i]]);
+          if (got || state.budget.left <= 0) return got;
+        }
+        return null;
+      };
+      let found = null;
+      for (let j = 0; j <= Math.min(4, ctx.length) && !found && state.budget.left > 0; j++) found = choose(ctx, j, 0, []);
+      if (found) {
+        recipe = { type: found.type, domain: found.domain, secrets: secrets.length, seq: found.seq.map((p) => (p.t === 's' ? { t: 's', i: p.i } : { t: 'c', label: p.label })) };
+        state.known = recipe;
+      }
+    }
+    if (!recipe) continue;
+    const values = secrets.map((x) => BigInt(x));
+    const hashed = secrets.map((x, i) => i).filter((i) => looksHashed(secrets[i]));
+    let amount = -1;
+    for (let i = 0; i < secrets.length; i++) if (!hashed.includes(i) && values[i] > 0n && values[i] < AMOUNT_MAX && (amount < 0 || values[i] > values[amount])) amount = i;
+    const salts = hashed.length ? hashed : secrets.map((_, i) => i).filter((i) => i !== amount);
+    const names = recipe.seq.map((p) => (p.t === 'c' ? p.label : p.i === amount ? 'amount' : salts.includes(p.i) ? 'salt' : `field${p.i}`));
+    const inner = `keccak256(abi.encode(${[recipe.type ? 'TYPEHASH' : null, ...names].filter(Boolean).join(', ')}))`;
+    out.push({
+      commitment,
+      hit: pool.get(commitment),
+      call: { ...call, words: secrets, batchIndex: rec.index, batchSize: rec.size },
+      scheme: {
+        order: secrets.map((_, i) => i),
+        context: recipe.seq.some((p) => p.label === 'bidder') ? ['S'] : [],
+        position: 'suffix',
+        pack: false,
+        typed: true,
+        domain: recipe.domain,
+        text: recipe.domain ? `keccak256(abi.encodePacked("\\x19\\x01", domainSeparator, ${inner}))` : inner,
+        roles: { amount, salts },
+      },
+    });
+  }
+  return out.length ? out : null;
+}
+
+// A bid may be a list: reveal(bytes32 auction, uint64[] bids, uint64 random), sealed as
+// keccak256(abi.encodePacked(auction, bids, random)). Packed, each element of the array takes
+// 32 bytes and each plain argument its own width, so a small one is tried at 32, 8 and 1 bytes.
+const WIDTHS = [32, 8, 1];
+function matchRevealList(call, pool) {
+  const w = call.words.map((x) => BigInt(x));
+  const n = w.length;
+  if (n < 4 || n > 40) return null;
+  const at = w.findIndex((v, i) => v % 32n === 0n && v / 32n > BigInt(i) && v / 32n < BigInt(n));
+  if (at < 0) return null;
+  const head = Number(w[at] / 32n);
+  if (w[head] < 1n || Number(w[head]) !== n - head - 1) return null; // one array, to the end
+  const items = call.words.slice(head + 1);
+  const plain = [];
+  for (let i = 0; i < head; i++) if (i !== at) plain.push(i);
+  if (!plain.length || plain.length > 4) return null;
+  const fits = (i, width) => width === 32 || w[i] < 1n << BigInt(8 * width);
+  const choices = plain.map((i) => WIDTHS.filter((width) => fits(i, width)));
+  const pick = new Array(plain.length).fill(0);
+  for (;;) {
+    const parts = [];
+    for (let i = 0; i < head; i++) {
+      if (i === at) parts.push(...items.map((x) => fromHex(x)));
+      else {
+        const k = plain.indexOf(i);
+        parts.push(fromHex(call.words[i]).slice(32 - choices[k][pick[k]]));
+      }
+    }
+    const digest = toHex(keccak256(concat(parts)));
+    const hit = pool.get(digest);
+    if (hit) {
+      // An argument the commit call also carried is a label, such as the id of the auction.
+      // What only the reveal brings is the secret.
+      const known = new Set(hit[0].call.words);
+      const words = [...plain.map((i) => call.words[i]), ...items];
+      const salts = plain.map((i, k) => (known.has(call.words[i]) ? -1 : k)).filter((k) => k >= 0);
+      const list = items.map((_, j) => plain.length + j);
+      let amount = list[0];
+      for (const j of list) if (BigInt(words[j]) > BigInt(words[amount])) amount = j;
+      const names = [];
+      for (let i = 0; i < head; i++) {
+        if (i === at) names.push('list');
+        else {
+          const k = plain.indexOf(i);
+          const width = choices[k][pick[k]];
+          names.push((salts.includes(k) ? 'salt' : `arg${i}`) + (width === 32 ? '' : ` as uint${8 * width}`));
+        }
+      }
+      return {
+        commitment: digest,
+        hit,
+        call: { ...call, words },
+        scheme: { order: words.map((_, k) => k), context: [], position: 'suffix', pack: true, text: `keccak256(abi.encodePacked(${names.join(', ')}))`, roles: { amount, salts, list } },
+      };
+    }
+    let k = 0;
+    while (k < pick.length && ++pick[k] === choices[k].length) pick[k++] = 0;
+    if (k === pick.length) return null;
+  }
+}
+
 // Try to explain a call as the opening of an earlier commitment: hash its arguments, in every
 // order, with and without the sender, the contract and the chain id, and look for the result
 // among the commitments already on chain.
@@ -709,16 +1009,21 @@ const MAX_GENERAL_ARGS = 8;
 // with the sender anywhere among them, then whatever of chain id and contract is left.
 // For example keccak256(abi.encode("sealed-v2", block.chainid, address(this), msg.sender, amount, salt)).
 // A string constant is encoded as Solidity does it: an offset in its place, the text at the end.
-function matchRevealWide(call, pool, address, chainId, constants, known, budget) {
+function matchRevealWide(call, pool, address, chainId, constants, known, budget, search = true) {
   const n = call.words.length;
   if (n === 0 || n > MAX_GENERAL_ARGS) return null;
   const args = call.words.map((w) => fromHex(w));
   const ctx = { S: word(call.from), K: word(address), H: word(chainId) };
-  const tryParts = (parts) => {
+  // One call may spend a share of the budget, never all of it.
+  const floor = Math.max(0, budget.left - (budget.perCall ?? budget.left));
+  // Packed, as the old sha3(name, owner, value, salt) hashes it: an address takes 20 bytes.
+  const tight = { S: fromHex(call.from), K: fromHex(address), H: ctx.H };
+  const tryParts = (parts, free = false) => {
     const head = [];
     let tail = null;
     for (const p of parts) {
-      if (p.t === 'arg') head.push(args[p.i]);
+      if (parts.packed && tight[p.t]) head.push(tight[p.t]);
+      else if (p.t === 'arg') head.push(args[p.i]);
       else if (p.t === 'C' && p.string) {
         head.push(null); // the offset, once the head's length is known
         const padded = new Uint8Array(Math.ceil(p.bytes.length / 32) * 32);
@@ -727,7 +1032,10 @@ function matchRevealWide(call, pool, address, chainId, constants, known, budget)
       } else if (p.t === 'C') head.push(p.bytes);
       else head.push(ctx[p.t]);
     }
-    if (budget.left-- <= 0) return null;
+    if (!free) {
+      if (budget.left <= floor) return null;
+      budget.left--;
+    }
     const filled = head.map((h) => h ?? word(BigInt(head.length * 32)));
     const digest = toHex(keccak256(concat(tail ? [...filled, tail] : filled)));
     const hit = pool.get(digest);
@@ -740,16 +1048,17 @@ function matchRevealWide(call, pool, address, chainId, constants, known, budget)
       order: parts.filter((p) => p.t === 'arg').map((p) => p.i),
       context: parts.filter((p) => 'SKH'.includes(p.t)).map((p) => p.t),
       position: 'wide',
-      pack: false,
+      pack: Boolean(parts.packed),
       parts,
     },
   });
   // A layout that opened one commitment opens the next at once.
   for (const parts of known) {
     if (parts.some((p) => p.t === 'arg' && p.i >= n)) continue;
-    const got = tryParts(parts);
+    const got = tryParts(parts, true); // a layout already learned costs one hash, and is always tried
     if (got) return asScheme(parts, got.digest, got.hit);
   }
+  if (!search) return null;
   const firsts = [
     null,
     ...constants.strings.map((bytes) => ({ t: 'C', string: true, bytes, label: JSON.stringify(String.fromCharCode(...bytes)) })),
@@ -772,7 +1081,12 @@ function matchRevealWide(call, pool, address, chainId, constants, known, budget)
           const middle = [...pre.map((t) => ({ t })), ...body, ...post.map((t) => ({ t }))];
           for (const first of firsts) {
             const parts = first ? [first, ...middle] : middle;
-            const got = tryParts(parts);
+            let got = tryParts(parts);
+            if (!got && !(first && first.string) && parts.some((p) => p.t === 'S' || p.t === 'K')) {
+              parts.packed = true;
+              got = tryParts(parts);
+              if (!got) parts.packed = false;
+            }
             if (got) {
               known.push(parts);
               return asScheme(parts, got.digest, got.hit);
@@ -785,10 +1099,38 @@ function matchRevealWide(call, pool, address, chainId, constants, known, budget)
   return null;
 }
 
+// Which of a call's words are ABI bookkeeping rather than values: the offset of a dynamic
+// argument and the length it points at. Returned as positions in the list of words without
+// the commitment, the list the plaintext check walks.
+function layoutWordsOf(words, commitment) {
+  const w = words.map((x) => BigInt(x));
+  const n = words.length;
+  const marked = new Set();
+  let head = n;
+  for (let i = 0; i < head; i++) {
+    if (w[i] % 32n !== 0n || w[i] / 32n <= BigInt(i) || w[i] / 32n >= BigInt(n)) continue;
+    const target = Number(w[i] / 32n);
+    head = Math.min(head, target);
+    marked.add(i);
+    marked.add(target);
+  }
+  const out = new Set();
+  let k = 0;
+  out.fixed = 0; // how many of those words sit before the first dynamic argument's data
+  for (let i = 0; i < n; i++) {
+    if (words[i] === commitment) continue;
+    if (marked.has(i)) out.add(k);
+    k++;
+    if (i < head) out.fixed = k;
+  }
+  return out;
+}
+
 function describeScheme(scheme, roles) {
+  if (scheme.text) return scheme.text;
   if (scheme.parts) {
     const names = scheme.parts.map((p) => (p.t === 'arg' ? (p.i === roles.amount ? 'amount' : roles.salts.includes(p.i) ? 'salt' : `arg${p.i}`) : p.t === 'C' ? p.label : CONTEXT_LABEL[p.t]));
-    return `keccak256(abi.encode(${names.join(', ')}))`;
+    return `keccak256(abi.${scheme.pack ? 'encodePacked' : 'encode'}(${names.join(', ')}))`;
   }
   const body = scheme.order.map((i) => (i === roles.amount ? 'amount' : scheme.flags?.includes(i) ? 'flag' : roles.salts.includes(i) ? 'salt' : `arg${i}`));
   const extra = scheme.context.map((c) => CONTEXT_LABEL[c]);
@@ -796,7 +1138,8 @@ function describeScheme(scheme, roles) {
   return `keccak256(abi.${scheme.pack ? 'encodePacked' : 'encode'}(${parts.join(', ')}))`;
 }
 
-function rolesOf(call, hashed = null) {
+function rolesOf(call, hashed = null, fixed = null) {
+  if (fixed) return { amount: fixed.amount, salts: [...fixed.salts], list: fixed.list };
   const values = call.words.map((w) => BigInt(w));
   let candidates = values.map((v, i) => i).filter((i) => values[i] > 0n && values[i] < AMOUNT_MAX);
   // The bid is one of the arguments the commitment hashes. An argument outside the hash, such
@@ -912,6 +1255,9 @@ const LIBRARY = [
  * @param address  the launch contract
  * @param opts.at        read the chain as of this block (default: latest)
  * @param opts.from      first block to read (default: the deployment block)
+ * @param opts.logsFrom  other contracts that emit the events of this launch (default: none)
+ * @param opts.maxRequests  most eth_getLogs requests to spend on the history (default 300)
+ * @param opts.maxCalls  most transactions to read before refusing the address as not a launch (default 2,000)
  * @param opts.budget    most hashes to spend on one search layout (default 600,000)
  * @param opts.symbol    name of the native coin in the report
  */
@@ -944,7 +1290,7 @@ async function audit(rpc, addressInput, opts = {}) {
   let largestDeposit = 0n;
   const fmtBid = (v) => `${formatAmount(v)} ${v <= largestDeposit ? symbol : 'units'}`;
 
-  const calls = await loadCalls(rpc, address, from, head, notes, tell);
+  const calls = await loadCalls(rpc, address, from, head, notes, tell, { maxRequests: opts.maxRequests, maxCalls: opts.maxCalls, logsFrom: opts.logsFrom });
 
   // Pass 1: walk the calls in order. A call either opens an earlier commitment or, if it
   // carries a high-entropy word, is taken as a new commitment.
@@ -984,23 +1330,40 @@ async function audit(rpc, addressInput, opts = {}) {
     }
   }
   const knownLayouts = [];
-  let wideTries = 0;
-  const MAX_WIDE_TRIES = 24;
-  const wideBudget = { left: 2_000_000 }; // hashes, a few seconds of work
+  const wideTries = new Map(); // selector -> searches that found nothing
+  const MAX_WIDE_TRIES = 4;
+  const MAX_WIDE_FUNCTIONS = 12;
+  const wideBudget = { left: 3_000_000, perCall: 250_000 }; // hashes, a few seconds of work
+  const typed = { tries: 12, budget: { left: 4_000_000 }, domains: null, known: null };
+  let byOperator = false;
   const committers = new Set();
+  const candidates = [];
+  const MAX_CANDIDATES = 64;
   let batched = false;
   for (const call of calls) {
     let match = matchReveal(call, pool, address, chainId);
-    if (!match && committers.has(call.from) && (knownLayouts.length || wideTries < MAX_WIDE_TRIES) && call.words.length >= 2) {
-      wideTries++;
-      match = matchRevealWide(call, pool, address, chainId, constants, knownLayouts, wideBudget);
+    // The wide search is tried a few times for each function, not a few times in all: on a
+    // busy launch hundreds of commit calls come before the first reveal, and they must not
+    // use up the tries a reveal needs.
+    const tried = wideTries.get(call.sel) ?? 0;
+    const maySearch = tried < MAX_WIDE_TRIES && wideTries.size <= MAX_WIDE_FUNCTIONS;
+    if (!match && committers.has(call.from) && (knownLayouts.length || maySearch) && call.words.length >= 2) {
+      match = matchRevealWide(call, pool, address, chainId, constants, knownLayouts, wideBudget, maySearch);
+      if (!match && maySearch) wideTries.set(call.sel, tried + 1);
     }
     if (match) {
       reveals.push({ call, ...match });
       continue;
     }
+    // One bid that is a list of numbers, sealed packed with a narrow secret.
+    const listed = matchRevealList(call, pool);
+    if (listed) {
+      reveals.push({ ...listed });
+      continue;
+    }
     // Several bids opened in one call: try each element as a reveal of its own.
-    const parts = committers.has(call.from) ? unbatch(call) : null;
+    // The sender need not be a bidder: some launches have an operator open the bids.
+    const parts = unbatch(call);
     if (parts) {
       const opened = parts.map((part) => ({ part, match: matchReveal(part, pool, address, chainId) })).filter((x) => x.match);
       if (opened.length) {
@@ -1009,23 +1372,64 @@ async function audit(rpc, addressInput, opts = {}) {
         continue;
       }
     }
-    const high = call.words.find(looksHashed);
-    if (!high) continue;
-    const entry = { from: call.from, call, commitment: high };
+    // An opening that names its commitment, perhaps sent by an operator, perhaps typed data.
+    if (typed.tries > 0 && call.words.some((x) => pool.has(x))) {
+      if (!typed.domains) typed.domains = await domainsOf(rpc, address);
+      const got = matchRevealTyped(call, pool, address, chainId, constants, typed);
+      if (got) {
+        reveals.push(...got);
+        if (got.length > 1) batched = true;
+        if (got.some((g) => g.hit[0].from !== call.from)) byOperator = true;
+        continue;
+      }
+    }
+    // Any hash-like word may be the commitment: a call can also carry the hash of a name or
+    // an id, or several bids at once. Which words are bids is settled by what gets opened.
+    const highs = [...new Set(call.words.filter(looksHashed))].slice(0, MAX_CANDIDATES);
+    if (!highs.length) continue;
     committers.add(call.from);
-    commits.push(entry);
-    if (!pool.has(high)) pool.set(high, []);
-    pool.get(high).push(entry);
+    const group = highs.map((h) => ({ from: call.from, call, commitment: h, index: call.words.indexOf(h) }));
+    candidates.push(group);
+    for (const entry of group) {
+      if (!pool.has(entry.commitment)) pool.set(entry.commitment, []);
+      pool.get(entry.commitment).push(entry);
+    }
   }
 
   if (batched) notes.push('Reveals open several bids in one call; each element was matched to its commitment on its own.');
+  if (byOperator) notes.push('Bids were opened by an address other than the bidder, such as an operator; each opening was matched to the commitment it names.');
+  const domain = reveals.find((r) => r.scheme.domain)?.scheme.domain;
+  if (domain) notes.push(`Commitments are EIP-712 typed-data digests${domain.label ? ` under the domain ${domain.label}` : ''}; the domain separator was read from the contract.`);
   // The commit function is the one whose words were opened; before any reveal, the first
   // function that carried a high-entropy word.
   const opened = new Set(reveals.map((r) => r.commitment));
+  const commitSels = new Set();
+  const positions = new Map(); // selector -> where its opened commitments sat, if always the same
+  const unopened = [];
+  for (const group of candidates) {
+    const hit = group.filter((e) => opened.has(e.commitment));
+    if (!hit.length) {
+      unopened.push(group);
+      continue;
+    }
+    const sel = group[0].call.sel;
+    commitSels.add(sel);
+    commits.push(...hit);
+    for (const e of hit) positions.set(sel, positions.has(sel) && positions.get(sel) !== e.index ? -1 : e.index);
+  }
+  for (const group of unopened) {
+    const sel = group[0].call.sel;
+    if (reveals.length && !commitSels.has(sel)) continue;
+    // A bid nobody opened: take the word where this function's opened bids sat, or the first.
+    const at = positions.get(sel);
+    commits.push(group.find((e) => e.index === at) ?? group[0]);
+  }
+  commits.sort((a, b) => a.call.block - b.call.block || a.call.index - b.call.index || a.index - b.index);
+  if (!commitSels.size && commits.length) commitSels.add(commits[0].call.sel);
+  // Named after the function that took the most bids.
   let commitSel = null;
-  for (const c of commits) if (opened.has(c.commitment)) commitSel = c.call.sel;
-  if (!commitSel && commits.length) commitSel = commits[0].call.sel;
-  const bids = commits.filter((c) => c.call.sel === commitSel);
+  for (const s of commitSels) if (commitSel === null || commits.filter((c) => c.call.sel === s).length > commits.filter((c) => c.call.sel === commitSel).length) commitSel = s;
+  const bids = commits.filter((c) => commitSels.has(c.call.sel));
 
   // The scheme, once any reveal has taught it.
   let scheme = null;
@@ -1033,14 +1437,15 @@ async function audit(rpc, addressInput, opts = {}) {
   let saltBits = null;
   if (reveals.length) {
     scheme = reveals[0].scheme;
-    roles = rolesOf(reveals[0].call, scheme.order);
+    roles = rolesOf(reveals[0].call, scheme.order, scheme.roles);
     // Only arguments that are actually hashed count as salt.
     roles.salts = roles.salts.filter((i) => scheme.order.includes(i));
     roles.ignored = reveals[0].call.words.length - scheme.order.length;
     saltBits = roles.salts.length ? 0 : null;
     for (const r of reveals) {
-      const rr = rolesOf(r.call, r.scheme.order);
+      const rr = rolesOf(r.call, r.scheme.order, r.scheme.roles);
       r.amountIndex = rr.amount;
+      r.amountIndexes = new Set(rr.list ?? [rr.amount]);
       r.amount = rr.amount >= 0 ? BigInt(r.call.words[rr.amount]) : null;
       r.saltBits = null;
       for (const i of rr.salts) {
@@ -1071,6 +1476,9 @@ async function audit(rpc, addressInput, opts = {}) {
       commitTime: b.call.time,
       nonceAtCommit: b.call.nonce,
       extra: b.call.words.filter((w) => w !== b.commitment),
+      layoutWords: layoutWordsOf(b.call.words, b.commitment),
+      extraAt: b.call.words.map((w, k) => k).filter((k) => b.call.words[k] !== b.commitment),
+      sel: b.call.sel,
       revealed: r && r.amount !== null ? r.amount : null,
       revealTx: r ? r.call.hash : null,
       recovered: null,
@@ -1126,7 +1534,7 @@ async function audit(rpc, addressInput, opts = {}) {
         }
       }
       const salts = tokens.filter((t) => t === 's').length;
-      if (scheme.pack || salts > 1 || roles.amount < 0 || (salts === 1 && saltBits > 16)) searchable = false;
+      if (scheme.pack || scheme.typed || salts > 1 || roles.amount < 0 || (salts === 1 && saltBits > 16)) searchable = false;
       else layouts = [{ tokens, saltRange: salts ? 1 << Math.max(saltBits, 8) : 1, ...extra }];
     }
     const budget = opts.budget ?? 600000;
@@ -1248,25 +1656,33 @@ async function audit(rpc, addressInput, opts = {}) {
   }
 
   // 3. Does the commit call carry the amount, or a bound on it, in the clear?
-  if (bidders.length && bidders.every((b) => b.extra.length === bidders[0].extra.length) && bidders[0].extra.length) {
-    for (let i = 0; i < bidders[0].extra.length; i++) {
+  // Bids of one function line up word for word. When a bytes argument makes them differ in
+  // length, the fixed arguments before it still line up.
+  const sameLength = bidders.every((b) => b.extra.length === bidders[0].extra.length);
+  const sameCall = bidders.every((b) => b.sel === bidders[0].sel);
+  const comparable = !bidders.length ? 0 : sameLength ? bidders[0].extra.length : sameCall ? Math.min(...bidders.map((b) => b.layoutWords.fixed)) : 0;
+  if (comparable) {
+    for (let i = 0; i < comparable; i++) {
       const vals = bidders.map((b) => BigInt(b.extra[i]));
+      const argNo = bidders[0].extraAt[i] + 1; // its place in the call, counting the commitment
       if (!vals.every((v) => v > 0n && v < AMOUNT_MAX)) continue;
       if (new Set(vals.map(String)).size < 2) continue;
+      // The offset of a bytes argument and its length differ between bids too, and say nothing.
+      if (bidders.some((b) => b.layoutWords.has(i))) continue;
       const revealed = bidders.filter((b) => b.revealed !== null);
       const equal = revealed.filter((b) => BigInt(b.extra[i]) === b.revealed).length;
       const bounds = revealed.filter((b) => BigInt(b.extra[i]) >= b.revealed).length;
       // A value the bidder sends again in the reveal, beside the amount, is a public label such
       // as a round id. A cap on the bid is stored at commit and is not sent twice.
       const repeated = revealed.filter((b) =>
-        reveals.some((r) => r.call.from === b.address && r.call.words.some((w, k) => k !== r.amountIndex && BigInt(w) === BigInt(b.extra[i]))),
+        reveals.some((r) => r.call.from === b.address && r.call.words.some((w, k) => !r.amountIndexes.has(k) && BigInt(w) === BigInt(b.extra[i]))),
       ).length;
       // Two thirds is enough: a bid that reuses an opened commitment in another round counts
       // as revealed without a reveal call of its own.
       if (revealed.length && repeated * 3 >= revealed.length * 2) continue;
       // Before any reveal a small number cannot be told from a round id, so it is not a finding yet.
       if (!revealed.length && vals.every((v) => v < 65536n)) {
-        unchecked.push(`Argument ${i + 2} of the commit call is a small number that differs between bids (${[...new Set(vals.map(String))].slice(0, 4).join(', ')}). It may be a round id or a bid in whole tokens; Tell can tell once a bid is revealed.`);
+        unchecked.push(`Argument ${argNo} of the commit call is a small number that differs between bids (${[...new Set(vals.map(String))].slice(0, 4).join(', ')}). It may be a round id or a bid in whole tokens; Tell can tell once a bid is revealed.`);
         continue;
       }
       const stored = [];
@@ -1283,13 +1699,16 @@ async function audit(rpc, addressInput, opts = {}) {
           if (BigInt(v) === BigInt(b.extra[i])) stored.push({ bidder: b.address, slot, key });
         }
       }
-      const proven = revealed.length > 0 && bounds === revealed.length;
+      // A cap is a statement about the bid only when it is of the bid's size. A collateral or
+      // a quantity a million times the revealed price bounds it too, and tells nothing about it.
+      const near = revealed.filter((b) => BigInt(b.extra[i]) <= b.revealed * 1000n).length;
+      const proven = revealed.length > 0 && bounds === revealed.length && near === revealed.length;
       findings.push({
         id: 'plaintext-argument',
         severity: proven ? 'High' : 'Medium',
         title: 'A bid-sized value travels in the clear next to the commitment',
         location: commitName,
-        condition: `Argument ${i + 2} of the commit call is an amount-like value that differs per bidder${stored.length ? `, and the contract keeps it in storage (mapping at slot ${stored[0].slot})` : ''}.`,
+        condition: `Argument ${argNo} of the commit call is an amount-like value that differs per bidder${stored.length ? `, and the contract keeps it in storage (mapping at slot ${stored[0].slot})` : ''}.`,
         impact: proven
           ? `The value bounds every revealed bid from above (${bounds} of ${revealed.length}) and equals it in ${equal}. Marking a variable private does not hide it: calldata and storage are public.`
           : 'An observer reads a per-bidder amount before the reveal phase. If it is a cap or the bid itself, the commitment hides nothing more.',
@@ -1325,7 +1744,7 @@ async function audit(rpc, addressInput, opts = {}) {
       evidence: copies.map((g) => `${short(g[0].commitment)} was committed by ${g.map((b) => short(b.address)).join(' and ')}${g.every((b) => b.revealed !== null) ? `; both revealed ${fmtBid(g[0].revealed)}` : ''}`),
     });
   } else if (scheme) {
-    passed.push(`The commitment includes msg.sender, so a copied commitment cannot be opened by the copier (${describeScheme(scheme, roles)}).`);
+    passed.push(`The commitment includes ${scheme.typed ? "the bidder's address" : 'msg.sender'}, so a copied commitment cannot be opened by the copier (${describeScheme(scheme, roles)}).`);
   } else if (bidders.length) {
     unchecked.push('Whether a commitment is tied to its bidder: the hash layout is unknown until someone reveals.');
   }
@@ -1347,12 +1766,45 @@ async function audit(rpc, addressInput, opts = {}) {
     // layout Tell could not rebuild. Calling its sender "silent" would be a guess.
     const unread = reveals.length
       ? []
-      : calls.filter((c) => c.sel !== commitSel && c.words.length >= 2 && silent.some((b) => b.address === c.from && c.block > b.commitBlock));
+      : calls.filter((c) => !commitSels.has(c.sel) && c.words.length >= 2 && silent.some((b) => b.address === c.from && c.block > b.commitBlock));
     const exits = [];
     let historyMissing = false;
+    // A call that returns nothing is a forfeit only if it is the way out: a function that has
+    // paid someone back. A silent bidder who later calls something unrelated has not settled.
+    const payout = new Map();
+    const paysOut = async (sel) => {
+      if (payout.has(sel)) return payout.get(sel);
+      // Evidence comes from addresses that did open a bid; a silent bidder's own call proves nothing.
+      const quiet = new Set(silent.map((b) => b.address));
+      const same = calls.filter((x) => x.sel === sel && x.value === 0n && !quiet.has(x.from));
+      const sample = same.length > 12 ? [...same.slice(0, 6), ...same.slice(-6)] : same;
+      let yes = false;
+      let read = 0;
+      for (const x of sample) {
+        if (calls.filter((y) => y.from === x.from && y.block === x.block).length !== 1) continue;
+        try {
+          const before = BigInt(await rpc.call('eth_getBalance', [x.from, hex(x.block - 1)]));
+          const after = BigInt(await rpc.call('eth_getBalance', [x.from, hex(x.block)]));
+          read++;
+          if (after - before + x.fee > 0n) {
+            yes = true;
+            break;
+          }
+        } catch {
+          // No past balance for this one; try the next.
+        }
+      }
+      // With no balance to go by (a recording made before this check, say), a call counts as
+      // the way out only when it comes after the last reveal, which is when launches settle.
+      const answer = yes ? true : read ? false : null;
+      payout.set(sel, answer);
+      return answer;
+    };
+    const lastReveal = reveals.reduce((m, r) => Math.max(m, r.call.block), 0);
+    const isExit = async (c) => (await paysOut(c.sel)) ?? (lastReveal > 0 && c.block > lastReveal);
     for (const b of unread.length ? [] : silent) {
       // A call that pays in is not a way out.
-      const later = calls.filter((c) => c.from === b.address && c.block > b.commitBlock && c.sel !== commitSel && c.value === 0n);
+      const later = calls.filter((c) => c.from === b.address && c.block > b.commitBlock && !commitSels.has(c.sel) && c.value === 0n);
       for (const c of later) {
         try {
           const before = BigInt(await rpc.call('eth_getBalance', [b.address, hex(c.block - 1)]));
@@ -1361,7 +1813,7 @@ async function audit(rpc, addressInput, opts = {}) {
           if (others !== 1) continue;
           const refund = after - before + c.fee;
           // Without a deposit there is nothing to forfeit, and a loss says nothing about a refund.
-          if (b.deposit > 0n && refund >= 0n) exits.push({ bidder: b, call: c, refund });
+          if (b.deposit > 0n && (refund > 0n || (refund === 0n && (await isExit(c))))) exits.push({ bidder: b, call: c, refund });
         } catch {
           historyMissing = true;
         }
@@ -1431,7 +1883,7 @@ async function audit(rpc, addressInput, opts = {}) {
       selector: s,
       name: NAMES[s] ?? null,
       calls: calls.filter((c) => c.sel === s).length,
-      role: s === commitSel ? 'commit' : reveals.some((r) => r.call.sel === s) ? 'reveal' : 'other',
+      role: commitSels.has(s) ? 'commit' : reveals.some((r) => r.call.sel === s) ? 'reveal' : 'other',
     })),
     scheme: scheme ? describeScheme(scheme, roles) : null,
     saltBits,

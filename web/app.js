@@ -169,6 +169,6 @@
     e.preventDefault();
     const at = $('live-at').value.trim();
     const from = $('live-from').value.trim();
-    execute(new HttpRpc($('live-rpc').value.trim()), $('live-address').value.trim(), { at: at ? Number(at) : undefined, from: from ? Number(from) : undefined }, {});
+    execute(new HttpRpc($('live-rpc').value.trim(), { retries: 7 }), $('live-address').value.trim(), { at: at ? Number(at) : undefined, from: from ? Number(from) : undefined }, {});
   });
 })();

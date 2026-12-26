@@ -1,25 +1,25 @@
 [
   {
     "name": "SealedAllocationDraft",
-    "label": "OpenFour module, draft",
+    "label": "OpenFour round book, draft",
     "flaw": "The salt is accepted but left out of the hash.",
-    "address": "0x610178da211fef7d417bc0e6fed39f05609ad788",
+    "address": "0xb4a03af385df9aba075770aaa3500eceb6c09d87",
     "stages": {
-      "sealed": 102,
-      "final": 118
+      "sealed": 150503930,
+      "final": 150503962
     },
     "file": "SealedAllocationDraft.json"
   },
   {
-    "name": "SealedAllocationTradeModule",
-    "label": "OpenFour module",
+    "name": "SealedAllocationData",
+    "label": "OpenFour round book",
     "flaw": null,
-    "address": "0xa51c1fc2f0d1a1b8494ed1fe312d7c3a78ed91c0",
+    "address": "0xb572c54485bef17b4baa50853b9d21750bb64ecd",
     "stages": {
-      "sealed": 102,
-      "final": 118
+      "sealed": 150503930,
+      "final": 150503962
     },
-    "file": "SealedAllocationTradeModule.json"
+    "file": "SealedAllocationData.json"
   },
   {
     "name": "NakedHashLaunch",

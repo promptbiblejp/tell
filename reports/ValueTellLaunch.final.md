@@ -2,7 +2,7 @@
 
 > Simulation: fixture ValueTellLaunch on a local anvil chain, test assets only, read as of the final block.
 
-- Date: 2026-12-19T17:56:09Z (time of block 87)
+- Date: 2026-12-25T08:59:35Z (time of block 87)
 - Scope: 0xe7f1725e7734ce288f8367e1bb143e90bb3f0512 on chain 31337, blocks 2–87, 11 call(s)
 - Phase at this block: revealing or settled
 - Method: public data only (logs, transactions, receipts, storage, balances). No ABI, source or key was used.

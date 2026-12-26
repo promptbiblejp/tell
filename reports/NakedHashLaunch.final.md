@@ -2,7 +2,7 @@
 
 > Simulation: fixture NakedHashLaunch on a local anvil chain, test assets only, read as of the final block.
 
-- Date: 2026-12-19T17:56:09Z (time of block 87)
+- Date: 2026-12-25T08:59:35Z (time of block 87)
 - Scope: 0x5fbdb2315678afecb367f032d93f642f64180aa3 on chain 31337, blocks 1–87, 11 call(s)
 - Phase at this block: revealing or settled
 - Method: public data only (logs, transactions, receipts, storage, balances). No ABI, source or key was used.
@@ -25,7 +25,7 @@
 - Impact: An observer recovers the sealed amounts before the reveal phase by hashing candidate amounts. 4 of 4 bids were recovered from public data alone.
 - Fix: Include a 32-byte random salt that the bidder keeps until reveal: keccak256(abi.encode(amount, salt, msg.sender, address(this), block.chainid)).
 - Evidence:
-  - Search space: 5,000 amounts (steps of 0.001 test BNB up to 5 test BNB) and 30,969 round numbers of up to three significant digits; 35,969 hashes in 299 ms.
+  - Search space: 5,000 amounts (steps of 0.001 test BNB up to 5 test BNB) and 30,969 round numbers of up to three significant digits; 35,969 hashes in 254 ms.
   - 0x709979…79c8 bid 1.5 test BNB — matches the later reveal
   - 0x3c44cd…93bc bid 0.8 test BNB — matches the later reveal
   - 0x90f79b…b906 bid 3 test BNB — matches the later reveal

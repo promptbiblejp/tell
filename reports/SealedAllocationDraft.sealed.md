@@ -1,9 +1,9 @@
 # Tell privacy audit
 
-> Simulation: OpenFour Trade module SealedAllocationDraft on a local anvil chain, test assets only, read as of the last sealed block.
+> Fork of BNB Smart Chain testnet on a local anvil node, under the real OpenFourCore implementation 0xEDF713d363b481cFB1824De1312c88D0bA541033: SealedAllocationDraft is the round book Core created for a token of the preset "Sealed Allocation (draft)". Test assets only, read as of the last sealed block.
 
-- Date: 2026-12-19T17:56:09Z (time of block 102)
-- Scope: 0x610178da211fef7d417bc0e6fed39f05609ad788 on chain 31337, blocks 91–102, 5 call(s)
+- Date: 2026-12-25T08:38:04Z (time of block 150503930)
+- Scope: 0xb4a03af385df9aba075770aaa3500eceb6c09d87 on chain 97, blocks 150503919–150503930, 4 call(s)
 - Phase at this block: sealed
 - Method: public data only (logs, transactions, receipts, storage, balances). No ABI, source or key was used.
 
@@ -11,10 +11,10 @@
 
 | Bidder | Deposit | Recovered while sealed | Revealed by the bidder |
 | --- | --- | --- | --- |
-| 0x9dcce7…c710 | 0.05 test BNB | 150000 units | — |
-| 0x1bcb8e…3cf2 | 0.05 test BNB | 80000 units | — |
-| 0x8263fc…41e7 | 0.05 test BNB | 300000 units | — |
-| 0xcf2d5b…1f91 | 0.05 test BNB | 225000 units | — |
+| 0xa56575…9f2e | 0.05 tBNB | 150000000 units | — |
+| 0x480cfa…4c28 | 0.05 tBNB | 80000000 units | — |
+| 0x79ff91…605d | 0.05 tBNB | 300000000 units | — |
+| 0x6f119c…d7cd | 0.05 tBNB | 225000000 units | — |
 
 ## Findings
 
@@ -24,15 +24,15 @@
 - Impact: An observer recovers the sealed amounts before the reveal phase by hashing candidate amounts. 4 of 4 bids were recovered from public data alone.
 - Fix: Include a 32-byte random salt that the bidder keeps until reveal: keccak256(abi.encode(amount, salt, msg.sender, address(this), block.chainid)).
 - Evidence:
-  - Search space: 50 amounts (steps of 0.001 test BNB up to 0.05 test BNB) and 30,969 round numbers of up to three significant digits; 155,095 hashes in 1462 ms.
-  - 0x9dcce7…c710 bid 150000 units
-  - 0x1bcb8e…3cf2 bid 80000 units
-  - 0x8263fc…41e7 bid 300000 units
-  - 0xcf2d5b…1f91 bid 225000 units
+  - Search space: 50 amounts (steps of 0.001 tBNB up to 0.05 tBNB) and 30,969 round numbers of up to three significant digits; 155,095 hashes in 1189 ms.
+  - 0xa56575…9f2e bid 150000000 units
+  - 0x480cfa…4c28 bid 80000000 units
+  - 0x79ff91…605d bid 300000000 units
+  - 0x6f119c…d7cd bid 225000000 units
 
 ## Checks passed
 
-- Every bidder deposits the same amount (0.05 test BNB); the deposit says nothing about the bid.
+- Every bidder deposits the same amount (0.05 tBNB); the deposit says nothing about the bid.
 
 ## Not checkable at this block
 
@@ -42,8 +42,9 @@
 ## Residual risk
 
 - Participation is public: 4 addresses committed, and the count is visible while bidding is open.
-- No bidding address had sent a transaction before. A fresh address still has a funding source, which Tell does not trace.
-- Commit times are public (blocks 95–98). Timing can single out a bidder who is known to act at a given moment.
+- 4 of 4 bidding addresses had sent transactions before, which links the bid to that history.
+- Commit times are public (blocks 150503930–150503930). Timing can single out a bidder who is known to act at a given moment.
+- Note: 1 transaction(s) reached the launch through another contract and were not analysed.
 - Note: No reveal has been seen yet, so it is not confirmed that these hash-like words are bid commitments.
 
 ## Verdict

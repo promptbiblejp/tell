@@ -2,7 +2,7 @@
 
 > Simulation: fixture FreeOptionLaunch on a local anvil chain, test assets only, read as of the final block.
 
-- Date: 2026-12-19T17:56:09Z (time of block 87)
+- Date: 2026-12-25T08:59:35Z (time of block 87)
 - Scope: 0xdc64a140aa3e981100a9beca4e685f962f0cf6c9 on chain 31337, blocks 5–87, 11 call(s)
 - Phase at this block: revealing or settled
 - Method: public data only (logs, transactions, receipts, storage, balances). No ABI, source or key was used.

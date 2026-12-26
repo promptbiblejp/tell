@@ -2,7 +2,7 @@
 
 > Simulation: fixture PrivateCapLaunch on a local anvil chain, test assets only, read as of the last sealed block.
 
-- Date: 2026-12-19T17:36:05Z (time of block 35)
+- Date: 2026-12-25T08:39:31Z (time of block 35)
 - Scope: 0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0 on chain 31337, blocks 3–35, 4 call(s)
 - Phase at this block: sealed
 - Method: public data only (logs, transactions, receipts, storage, balances). No ABI, source or key was used.

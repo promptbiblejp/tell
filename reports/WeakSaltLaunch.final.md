@@ -2,7 +2,7 @@
 
 > Simulation: fixture WeakSaltLaunch on a local anvil chain, test assets only, read as of the final block.
 
-- Date: 2026-12-19T17:56:09Z (time of block 87)
+- Date: 2026-12-25T08:59:35Z (time of block 87)
 - Scope: 0x5fc8d32690cc91d4c39d9d3abcbd16989f875707 on chain 31337, blocks 6–87, 11 call(s)
 - Phase at this block: revealing or settled
 - Method: public data only (logs, transactions, receipts, storage, balances). No ABI, source or key was used.
@@ -25,7 +25,7 @@
 - Impact: An observer recovers the sealed amounts before the reveal phase by hashing candidate amounts. 4 of 4 bids were recovered from public data alone.
 - Fix: Include a 32-byte random salt that the bidder keeps until reveal: keccak256(abi.encode(amount, salt, msg.sender, address(this), block.chainid)).
 - Evidence:
-  - Search space: 500 amounts (steps of 0.01 test BNB up to 5 test BNB) × 256 salts; 512,000 hashes in 4038 ms.
+  - Search space: 500 amounts (steps of 0.01 test BNB up to 5 test BNB) × 256 salts; 512,000 hashes in 3959 ms.
   - 0x02484c…627d bid 1.5 test BNB (salt 7) — matches the later reveal
   - 0x08135d…1bbe bid 0.8 test BNB (salt 0) — matches the later reveal
   - 0x5e661b…43f1 bid 3 test BNB (salt 201) — matches the later reveal

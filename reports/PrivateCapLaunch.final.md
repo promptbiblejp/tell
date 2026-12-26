@@ -2,11 +2,11 @@
 
 > Simulation: fixture PrivateCapLaunch on a local anvil chain, test assets only, read as of the final block.
 
-- Date: 2026-12-19T17:56:09Z (time of block 87)
+- Date: 2026-12-25T08:59:35Z (time of block 87)
 - Scope: 0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0 on chain 31337, blocks 3–87, 11 call(s)
 - Phase at this block: revealing or settled
 - Method: public data only (logs, transactions, receipts, storage, balances). No ABI, source or key was used.
-- Commitment, as learned from the reveals: `keccak256(abi.encode(amount, salt, msg.sender, address(this), block.chainid))` (largest salt seen: 255 bits)
+- Commitment, as learned from the reveals: `keccak256(abi.encode(amount, salt, msg.sender, address(this), block.chainid))` (largest salt seen: 256 bits)
 
 ## What an observer holds
 
@@ -33,7 +33,7 @@
 
 ## Checks passed
 
-- Revealed salts carry up to 255 bits, too many to enumerate.
+- Revealed salts carry up to 256 bits, too many to enumerate.
 - Every bidder deposits the same amount (5 test BNB); the deposit says nothing about the bid.
 - The commitment includes msg.sender, so a copied commitment cannot be opened by the copier (keccak256(abi.encode(amount, salt, msg.sender, address(this), block.chainid))).
 - A bidder who did not reveal forfeited 5 test BNB of a 5 test BNB deposit, so withholding has a cost.

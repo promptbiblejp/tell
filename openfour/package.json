@@ -1,0 +1,17 @@
+{
+  "name": "tell-openfour",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Builds the Sealed Allocation preset with OpenFour's compiler settings and runs it under the real OpenFourCore on a fork of BNB Smart Chain testnet.",
+  "scripts": {
+    "build": "node build.mjs",
+    "fork:deploy": "node fork-deploy.mjs",
+    "fork:run": "node run.mjs"
+  },
+  "devDependencies": {
+    "ethers": "6.17.0",
+    "solc": "0.8.24"
+  }
+}

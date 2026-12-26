@@ -6,7 +6,7 @@
 // Public endpoints answer 429, 502, 503 or 504 now and then, or say "rate limit" in a JSON-RPC
 // error. With `retries` set, such an answer is asked again after a pause; any other error is
 // final at once. The default is no retry, which is what a local node wants.
-const BUSY_STATUS = new Set([429, 500, 502, 503, 504]);
+const BUSY_STATUS = new Set([408, 429, 500, 502, 503, 504]);
 const MAX_PAUSE_MS = 30000;
 const CALM_RUN = 25;
 const BUSY_WORDS = /rate.?limit|too many requests|timeout|timed out|temporar|try again|busy|overload/i;

@@ -212,3 +212,135 @@ contract RoundLaunch {
         emit BidOpened(round, msg.sender, amount);
     }
 }
+
+/// A board where a bid is a list of (price, quantity) pairs, sealed packed with the id of the
+/// auction and a 64-bit random number. The total quantity and a memo travel in the clear, and
+/// the hash does not include the sender.
+contract ListBoard {
+    mapping(bytes32 => mapping(address => bytes32)) public secretOf;
+    event Bid(bytes32 indexed auction, address indexed who, bytes32 secret, uint64 total);
+    event Opened(bytes32 indexed auction, address indexed who, uint64 random);
+
+    function bidWithMemo(bytes32 auction, bytes32 secret, uint64 total, bytes calldata memo) external {
+        require(memo.length > 0, "memo");
+        secretOf[auction][msg.sender] = secret;
+        emit Bid(auction, msg.sender, secret, total);
+    }
+
+    function revealBids(bytes32 auction, uint64[] calldata bids, uint64 random) external {
+        require(keccak256(abi.encodePacked(auction, bids, random)) == secretOf[auction][msg.sender], "bad");
+        emit Opened(auction, msg.sender, random);
+    }
+}
+
+/// Bids are EIP-712 typed data and an operator opens them. The bidder sends the digest with
+/// the size of the bid in the clear; later the operator posts price, maturity and salt for
+/// many bids in one call, each element naming the digest it opens.
+contract TypedBook {
+    bytes32 constant DOMAIN_TYPE = keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
+    bytes32 constant BID_TYPE = keccak256("SealedBid(uint256 auctionId,address bidder,uint152 amount,uint104 price,uint8 maturity,bytes32 salt)");
+
+    struct Reveal {
+        bytes32 sealedBid;
+        uint104 price;
+        uint8 maturity;
+        bytes32 salt;
+    }
+
+    struct Placed {
+        address bidder;
+        uint152 amount;
+    }
+
+    address public immutable operator;
+    mapping(bytes32 => Placed) public placed;
+    event BidCreated(uint256 indexed auctionId, address indexed bidder, bytes32 sealedBid, uint152 amount);
+    event BidRevealed(bytes32 indexed sealedBid, uint104 price, uint8 maturity);
+
+    constructor() {
+        operator = msg.sender;
+    }
+
+    function eip712Domain() external view returns (bytes1, string memory, string memory, uint256, address, bytes32, uint256[] memory) {
+        return (hex"0f", "TypedBook", "1", block.chainid, address(this), bytes32(0), new uint256[](0));
+    }
+
+    function digestOf(uint256 auctionId, address bidder, uint152 amount, uint104 price, uint8 maturity, bytes32 salt) public view returns (bytes32) {
+        bytes32 domain = keccak256(abi.encode(DOMAIN_TYPE, keccak256("TypedBook"), keccak256("1"), block.chainid, address(this)));
+        bytes32 inner = keccak256(abi.encode(BID_TYPE, auctionId, bidder, amount, price, maturity, salt));
+        return keccak256(abi.encodePacked("\x19\x01", domain, inner));
+    }
+
+    function createBid(uint256 auctionId, uint152 amount, bytes32 sealedBid, bytes calldata signature) external {
+        require(signature.length > 0 && placed[sealedBid].bidder == address(0), "bid");
+        placed[sealedBid] = Placed(msg.sender, amount);
+        emit BidCreated(auctionId, msg.sender, sealedBid, amount);
+    }
+
+    function revealBids(uint256 auctionId, uint64 batch, Reveal[] calldata reveals, bytes calldata signatures) external {
+        require(msg.sender == operator && batch > 0 && signatures.length > 0, "operator");
+        for (uint256 i = 0; i < reveals.length; i++) {
+            Reveal calldata r = reveals[i];
+            Placed memory p = placed[r.sealedBid];
+            require(digestOf(auctionId, p.bidder, p.amount, r.price, r.maturity, r.salt) == r.sealedBid, "bad");
+            emit BidRevealed(r.sealedBid, r.price, r.maturity);
+        }
+    }
+}
+
+/// A registrar in the style of the first ENS auction, in small: the bid and its opening emit
+/// no event of their own, only the later finalize does. The deposit is the bid, and the hash
+/// is (name, owner, value, salt).
+contract QuietRegistrar {
+    mapping(address => mapping(bytes32 => uint256)) public sealedBids;
+    mapping(bytes32 => uint256) public highest;
+    event Finalized(bytes32 indexed name, uint256 at);
+
+    function newBid(bytes32 sealedBid) external payable {
+        require(msg.value > 0, "deposit");
+        sealedBids[msg.sender][sealedBid] = msg.value;
+    }
+
+    function unsealBid(bytes32 name, uint256 value, bytes32 salt) external {
+        bytes32 seal = keccak256(abi.encode(name, msg.sender, value, salt));
+        uint256 deposit = sealedBids[msg.sender][seal];
+        require(deposit >= value && deposit > 0, "bad");
+        sealedBids[msg.sender][seal] = 0;
+        if (value > highest[name]) highest[name] = value;
+        payable(msg.sender).transfer(deposit);
+    }
+
+    function finalize(bytes32 name) external {
+        emit Finalized(name, block.timestamp);
+    }
+}
+
+/// The first ENS registrar in small: the seal is sha3(name, owner, value, salt), packed, so
+/// the owner takes 20 bytes in the middle of the hash. A bid may arrive together with a list
+/// of name hashes to open auctions for, some of them decoys, so the call carries several
+/// hash-like words and only one of them is the bid.
+contract PackedRegistrar {
+    mapping(address => mapping(bytes32 => uint256)) public sealedBids;
+    event NewBid(bytes32 indexed seal, address indexed bidder, uint256 deposit);
+    event BidRevealed(bytes32 indexed name, address indexed owner, uint256 value);
+
+    function newBid(bytes32 seal) public payable {
+        require(msg.value > 0, "deposit");
+        sealedBids[msg.sender][seal] = msg.value;
+        emit NewBid(seal, msg.sender, msg.value);
+    }
+
+    function startAuctionsAndBid(bytes32[] calldata names, bytes32 seal) external payable {
+        require(names.length > 0, "names");
+        newBid(seal);
+    }
+
+    function unsealBid(bytes32 name, uint256 value, bytes32 salt) external {
+        bytes32 seal = keccak256(abi.encodePacked(name, msg.sender, value, salt));
+        uint256 deposit = sealedBids[msg.sender][seal];
+        require(deposit >= value && deposit > 0, "bad");
+        sealedBids[msg.sender][seal] = 0;
+        payable(msg.sender).transfer(deposit - value);
+        emit BidRevealed(name, msg.sender, value);
+    }
+}

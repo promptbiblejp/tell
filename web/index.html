@@ -12,6 +12,11 @@
   <div class="wrap">
     <div class="brand"><span class="mark">Tell</span><span class="tag">what a sealed bid still tells</span></div>
     <p class="lede">A sealed-bid launch promises that nobody sees your bid until everyone has bid. Tell takes the launch address, reads only what is public, and reports what an observer already knows. It needs no ABI, no source and no key, and it sends nothing.</p>
+    <ul class="facts">
+      <li><b id="fact-checks">41 of 41</b>checks passed when the Sealed Allocation preset ran under the real OpenFourCore, on a fork of BNB Smart Chain testnet. <a href="../openfour/record/fork-run.json">The record</a></li>
+      <li><b>4 of 4</b>sealed bids recovered from the preset's first draft, read from the round book Core created. From the shipped one: none.</li>
+      <li><b>9</b>recorded launches below, each audited in your browser by the same code as the command line.</li>
+    </ul>
   </div>
 </header>
 
@@ -24,7 +29,7 @@
 
     <div id="pane-sim" role="tabpanel" aria-labelledby="tab-sim">
       <h2 id="pick-title">Pick a launch</h2>
-      <p class="hint">An OpenFour Trade module, its first draft, and seven fixtures: nine sealed-bid launches, each played by four bidders on a local test chain and recorded. This is a simulation with test assets. The auditor that runs here is the real one, replaying the recorded chain data in your browser.</p>
+      <p class="hint">Two round books that the real OpenFourCore created on a fork of BNB Smart Chain testnet (the Sealed Allocation preset and its first draft), and seven fixtures played on a local test chain: nine sealed-bid launches, four bidders each, all recorded. Test assets only. The auditor that runs here is the real one, replaying the recorded chain data in your browser.</p>
       <div id="launches" class="launches"></div>
       <div class="row">
         <span class="label" id="stage-label">Read the chain as of</span>

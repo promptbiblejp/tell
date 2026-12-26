@@ -24,6 +24,10 @@ body {
 .mark { font: 700 44px/1 var(--mono); letter-spacing: -1px; color: var(--accent); }
 .tag { color: var(--muted); font-size: 18px; }
 .lede { max-width: 70ch; margin: 16px 0 0; color: #c9ced8; }
+.facts { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 22px 0 0; padding: 0; }
+.facts li { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 12px 14px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.facts b { display: block; font: 700 21px/1.2 var(--mono); color: var(--text); margin-bottom: 4px; }
+.facts a { color: var(--accent); white-space: nowrap; }
 h2 { font-size: 19px; margin: 0 0 6px; }
 h3 { font-size: 17px; margin: 0; }
 .hint { color: var(--muted); margin: 0 0 16px; max-width: 75ch; font-size: 15px; }

@@ -69,7 +69,12 @@
     const residual = [...r.residual, ...r.notes.map((n) => `Note: ${n}`)];
     if (residual.length) html += `<div class="block"><h2>Residual risk</h2><p class="hint">What a commit-reveal launch shows however well it is built.</p>${list(residual, 'plain')}</div>`;
     if (meta.planted !== undefined) {
-      html += `<p class="planted">${meta.planted ? `Planted in this fixture: ${esc(meta.planted)}` : 'Nothing is planted in this fixture. It is the reference launch.'} Tell was given only the address <code>${esc(r.address)}</code>.</p>`;
+      // The two round books Core created are not fixtures: one is the preset's first draft, with
+      // the mistake it really had, and the other is the round book the preset ships with.
+      const about = meta.real
+        ? (meta.planted ? `The mistake in this first draft: ${esc(meta.planted)}` : 'This is the round book the preset ships with. Nothing is planted in it.')
+        : (meta.planted ? `Planted in this fixture: ${esc(meta.planted)}` : 'Nothing is planted in this fixture. It is the reference launch.');
+      html += `<p class="planted">${about} Tell was given only the address <code>${esc(r.address)}</code>.</p>`;
     }
 
     const el = $('result');
@@ -112,9 +117,10 @@
 
   function runRecording() {
     if (!current) return;
-    const label = `Simulation: ${current.kind || 'fixture'} ${current.name} on a local anvil chain, test assets only, read as of the ${stage === 'sealed' ? 'last sealed block' : 'final block'}.`;
+    const where = current.where || `Simulation: ${current.kind || 'fixture'} ${current.name} on a local anvil chain, test assets only`;
+    const label = `${where}, read as of the ${stage === 'sealed' ? 'last sealed block' : 'final block'}.`;
     history.replaceState(null, '', `#launch=${current.name}&stage=${stage}`);
-    execute(new Replay(current.answers), current.address, { at: current.stages[stage] }, { planted: current.flaw, label });
+    execute(new Replay(current.answers), current.address, { at: current.stages[stage], from: current.from }, { planted: current.flaw, label, real: Boolean(current.where) });
   }
 
   const box = $('launches');

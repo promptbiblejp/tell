@@ -30,9 +30,22 @@ export const FIXTURES = [
 ];
 
 export async function startAnvil(port = 8599) {
-  const child = spawn('anvil', ['--port', String(port), '--accounts', '40', '--silent'], { stdio: 'ignore' });
   const rpc = new HttpRpc(`http://127.0.0.1:${port}`);
+  // A node left over from an earlier run would answer here with its old state. Refuse it,
+  // rather than play on a chain this run did not start.
+  let taken = false;
+  try {
+    await rpc.call('eth_chainId');
+    taken = true;
+  } catch (err) {
+    // Nothing answers: the port is free.
+  }
+  if (taken) throw new Error(`Port ${port} already answers as a chain node. Stop that node (an anvil left from an earlier run, or a fork on the same port) and run again.`);
+  const child = spawn('anvil', ['--port', String(port), '--accounts', '40', '--silent'], { stdio: 'ignore' });
+  let failed = null;
+  child.on('error', (err) => { failed = err; });
   for (let i = 0; ; i++) {
+    if (failed) throw new Error(`anvil could not be started (is Foundry installed and on the PATH?): ${failed.message}`);
     try {
       await rpc.call('eth_chainId');
       break;

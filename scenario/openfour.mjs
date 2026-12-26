@@ -130,9 +130,11 @@ export async function newRound(rpc, kit, { draft = false, treasury = kit.acc[39]
   const trade = await cloneOf(rpc, kit, kit.impl.trade);
   const token = await kit.deploy('StubToken', [word(book)]);
   const params = roundParams({ treasury, ...config });
-  await send(rpc, { from: kit.acc[0], to: book, data: initCall(token, kit.core, params) });
+  const made = await send(rpc, { from: kit.acc[0], to: book, data: initCall(token, kit.core, params) });
+  // The round's clock starts at the block that initialized the book, not at whatever block is latest later.
+  const createdAt = Number((await rpc.call('eth_getBlockByNumber', [made.blockNumber, false])).timestamp);
   await send(rpc, { from: kit.acc[0], to: trade, data: initCall(token, kit.core, new Uint8Array()) });
-  return { book, trade, token, core: kit.core, params, treasury, draft, chainId: kit.chainId };
+  return { book, trade, token, core: kit.core, params, treasury, draft, chainId: kit.chainId, createdAt };
 }
 
 export const digestFor = (round, bidder, amount, salt) => (round.draft ? hashOf([word(amount), word(bidder)]) : hashOf([word(amount), salt, word(bidder), word(round.book), word(round.chainId)]));

@@ -338,8 +338,8 @@ export function unbatch(call) {
 // EIP-712 digest, keccak256("\x19\x01", domainSeparator, keccak256(abi.encode(TYPEHASH, …))).
 // What the hash takes is searched among what is public: the words of the element, the plain
 // arguments of the reveal and of the commit call, the bidder, the chain and the contract.
-const utf8 = new TextEncoder();
-const DOMAIN_TYPE = keccak256(utf8.encode('EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)'));
+// (No top-level name of its own for the encoder: web/tell.js joins the modules into one scope.)
+const DOMAIN_TYPE = keccak256(new TextEncoder().encode('EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)'));
 const PREFIX_1901 = new Uint8Array([0x19, 0x01]);
 const MAX_TYPEHASHES = 64;
 
@@ -957,7 +957,7 @@ export async function audit(rpc, addressInput, opts = {}) {
       notes.push('The RPC keeps no history, so the deployment block is unknown; the last 5,000 blocks were read.');
     } else from = deployed;
   }
-  const symbol = opts.symbol ?? (chainId === 56n ? 'BNB' : chainId === 97n ? 'tBNB' : 'test BNB');
+  const symbol = opts.symbol ?? (chainId === 56n ? 'BNB' : chainId === 97n ? 'tBNB' : chainId === 1n ? 'ETH' : 'test BNB');
   const fmt = (wei) => `${formatAmount(wei)} ${symbol}`;
   // A bid larger than any deposit is not counted in the native coin (it is a token amount),
   // so it is shown as plain units.

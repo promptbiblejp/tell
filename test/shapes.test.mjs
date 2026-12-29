@@ -212,3 +212,13 @@ test('an endpoint that serves 100 blocks a request is read at close to that widt
   assert.ok(rpc.requests <= Math.ceil(blocks / 60), `${rpc.requests} requests for ${blocks} blocks`);
   assert.ok(rpc.refused <= 6, `${rpc.refused} refusals`);
 });
+
+test('the native coin is named after the chain: ETH on Ethereum mainnet, BNB on BNB Smart Chain', async () => {
+  // The same launch, read through an endpoint that reports another chain id.
+  const on = (id) => ({ call: (method, params) => (method === 'eth_chainId' ? Promise.resolve(id) : node.rpc.call(method, params)) });
+  const address = r.board.final.address;
+  assert.equal((await audit(on('0x1'), address)).symbol, 'ETH');
+  assert.equal((await audit(on('0x38'), address)).symbol, 'BNB');
+  assert.equal((await audit(on('0x61'), address)).symbol, 'tBNB');
+  assert.equal(r.board.final.symbol, 'test BNB');
+});

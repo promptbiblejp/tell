@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { audit } from '../core/audit.mjs';
 import { Replay } from '../core/rpc.mjs';
+import { toMarkdown } from '../core/report.mjs';
 import { keccakHex, fromHex } from '../core/keccak.mjs';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
@@ -241,12 +242,26 @@ test('every recording on the page replays offline: a planted flaw is found, and 
   }
 });
 
-test('the page runs the same auditor as the command line: web/tell.js is core/ joined, and up to date', () => {
+test('the page runs the same auditor as the command line: web/tell.js is core/ joined, up to date, and loads', async () => {
   const bundle = readFileSync(new URL('../web/tell.js', import.meta.url), 'utf8');
   for (const name of ['keccak', 'rpc', 'audit', 'report']) {
     const source = readFileSync(new URL(`../core/${name}.mjs`, import.meta.url), 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
     assert.ok(bundle.includes(source), `core/${name}.mjs changed after the last \`npm run web\``);
   }
+  // Joining the modules puts their top-level names in one scope, where two modules that each
+  // declare the same name stop the whole script. So load it the way the page does, and audit a
+  // recording with what it sets.
+  const page = {};
+  new Function('window', bundle)(page);
+  const rec = read(`web/recordings/${index[0].file}`);
+  const opts = { at: rec.stages.sealed, from: rec.from };
+  const fromPage = await page.Tell.audit(new page.Tell.Replay(rec.answers), rec.address, opts);
+  const fromCore = await audit(new Replay(rec.answers), rec.address, opts);
+  assert.ok(fromPage.bidders.length > 0);
+  assert.deepEqual([fromPage.verdict.text, ids(fromPage), fromPage.bidders.length], [fromCore.verdict.text, ids(fromCore), fromCore.bidders.length]);
+  // The report, without its date and the time the search took.
+  const text = (md) => md.split('\n').slice(3).join('\n').replace(/ in \d+ ms/g, '');
+  assert.equal(text(page.Tell.toMarkdown(fromPage)), text(toMarkdown(fromCore)));
 });
 
 test('the bundled page data is the recordings: web/recordings.js was rebuilt after the last recording', () => {

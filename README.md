@@ -80,7 +80,7 @@ build. Run the build first: the tests read its output.
 
 ```
 npm run build     # compile the fixtures
-npm test          # 81 tests: a local chain, and the committed records (about 3 minutes)
+npm test          # 82 tests: a local chain, and the committed records (about 3 minutes)
 npm run record    # re-record the fixtures, re-audit the kept OpenFour run, write reports/
 npm run web       # rebuild web/tell.js and web/recordings.js
 ```
@@ -490,7 +490,7 @@ pruned history from a quiet contract.
 
 ## Tests
 
-`npm test` runs 81 tests in about three minutes. It needs `anvil` and the output of
+`npm test` runs 82 tests in about three minutes. It needs `anvil` and the output of
 `npm run build`; it needs no network.
 
 - **The auditor, 11 tests** (`test/audit.test.mjs`). All seven fixtures are played on a fresh
@@ -510,12 +510,13 @@ pruned history from a quiet contract.
   silent bidders who were refunded; a string the optimizer stores as a shifted number; several
   bids opened in one call with a packed bool, some with a zero secret; calldata that stops
   short; a round number larger than the bid; and an endpoint that answers `null`.
-- **More shapes from deployed launches, 8 tests** (`test/shapes.test.mjs`). The second round
+- **More shapes from deployed launches, 9 tests** (`test/shapes.test.mjs`). The second round
   of the same: a bid that is a list, sealed packed with a 64-bit number; a memo whose length
   must not be read as an amount; typed-data bids opened by an operator in one call; a bid and a
   reveal that emit no event, found in the blocks around the call that does; a seal packed with
-  the owner in the middle, sent beside decoy name hashes; receipts with no status field; and an
-  endpoint that serves 100 blocks of logs a request.
+  the owner in the middle, sent beside decoy name hashes; receipts with no status field; an
+  endpoint that serves 100 blocks of logs a request; and the native coin named after the chain
+  (ETH on Ethereum mainnet, BNB on BNB Smart Chain).
 - **The RPC client, 6 tests** (`test/rpc.test.mjs`). Rate limits and gateway errors are retried
   with a growing pause, a refusal is not retried, the number of parallel requests halves under
   pressure and recovers, and a `retry-after` header is honoured up to 30 seconds.
@@ -533,8 +534,9 @@ pruned history from a quiet contract.
   under the real Core has every check passing and none missing; the modules that ran are the
   artifacts in this repository; the numbers add up; the gas comparison is like for like, and
   the tables and figures in this file are the ones in the record; Tell, replaying the RPC
-  answers kept during that run, reaches the same verdicts offline; and every recording on the
-  web page replays to the result its label claims.
+  answers kept during that run, reaches the same verdicts offline; every recording on the
+  web page replays to the result its label claims; and `web/tell.js`, loaded the way the page
+  loads it, audits a recording to the same report as the command line.
 
 The run under the real Core (`openfour/run.mjs`, 41 checks) is not part of `npm test`, because
 it needs a fork of BNB Smart Chain testnet. Its result is committed, and the tests above fail

@@ -1902,18 +1902,22 @@ async function audit(rpc, addressInput, opts = {}) {
     notes,
     stats,
     verdict: {
-      pass: bidders.length > 0 && blocking === 0 && medium === 0,
+      // A report that is missing transactions cannot pass: the missing one may be the leak.
+      pass: bidders.length > 0 && blocking === 0 && medium === 0 && !calls.unread,
       high: blocking,
       medium,
+      incomplete: Boolean(calls.unread),
       text: !bidders.length
         ? 'Not applicable'
         : blocking
           ? 'Fail'
           : medium
             ? 'Fail unless each Medium finding is accepted in writing'
-            : unchecked.length
-              ? 'Pass so far'
-              : 'Pass',
+            : calls.unread
+              ? `No verdict: ${calls.unread} transaction(s) could not be read. Run it again or use another endpoint`
+              : unchecked.length
+                ? 'Pass so far'
+                : 'Pass',
     },
   };
 }

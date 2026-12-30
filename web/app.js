@@ -28,7 +28,7 @@
 
   function draw(r, meta) {
     const amount = (wei, unit = r.symbol) => (wei === null ? '—' : `${formatAmount(BigInt(wei))} ${unit}`);
-    const kind = !r.bidders.length ? 'na' : r.verdict.high || r.verdict.medium ? 'fail' : 'pass';
+    const kind = !r.bidders.length ? 'na' : r.verdict.high || r.verdict.medium ? 'fail' : r.verdict.incomplete ? 'na' : 'pass';
     const counts = [r.verdict.high && `${r.verdict.high} high`, r.verdict.medium && `${r.verdict.medium} medium`].filter(Boolean).join(', ') || 'no findings';
     let html = `
       <div class="verdict ${kind}">

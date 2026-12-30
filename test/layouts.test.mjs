@@ -173,6 +173,9 @@ test('a null answer for a transaction is asked again, so no bid or reveal is dro
 test('a transaction the RPC never returns is named in the report, and the verdict is not a clean pass', () => {
   assert.ok(r.lossy.unchecked.some((line) => /Completeness: the RPC returned nothing for 1 transaction/.test(line)), r.lossy.unchecked.join('\n'));
   assert.notEqual(r.lossy.verdict.text, 'Pass');
+  assert.equal(r.lossy.verdict.pass, false, 'a report with a missing transaction must not be ready to submit');
+  assert.equal(r.lossy.verdict.incomplete, true);
+  assert.equal(r.flaky.verdict.incomplete, false);
 });
 
 test('calldata that stops short is read as the EVM reads it, with zeros', () => {

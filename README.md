@@ -71,7 +71,7 @@ From the command line, against any RPC endpoint:
 node cli.mjs 0xYourLaunch --rpc https://your-rpc [--at <block>] [--from <block>] [--progress]
 ```
 
-The exit code is 0 for a pass and 1 otherwise, so it can gate a submission in CI.
+The exit code is 0 for a pass and 1 otherwise, so it can gate a submission in CI. A report in which the RPC failed to return a transaction never passes: the one that is missing may be the leak.
 
 To reproduce everything from scratch you need Node.js (developed and tested on version 24) and
 Foundry (`forge`, `anvil`). `foundry.toml` pins solc 0.8.26 and builds offline, so that compiler
